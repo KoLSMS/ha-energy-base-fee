@@ -1,0 +1,268 @@
+"""Energy Base Fee: include monthly base fees in the Home Assistant Energy Dashboard."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+import logging
+
+import voluptuous as vol
+
+from homeassistant.components import persistent_notification
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import Platform
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    ATTR_CONFIG_ENTRY_ID,
+    ATTR_DRY_RUN,
+    CONF_CUTOFF,
+    CONF_ENERGY_TYPE,
+    CONF_NAME,
+    CONF_PERIODS,
+    CONF_START,
+    DOMAIN,
+    ENERGY_TYPE_ELECTRICITY,
+    SERVICE_RUN,
+    signal_cost_updated,
+    signal_result_updated,
+)
+from .fee_calculator import (
+    BaseFeeResult,
+    FeePeriod,
+    async_backfill_base_fee,
+    async_detect_first_statistic,
+    floor_to_hour,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+SERVICE_RUN_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        vol.Optional(ATTR_DRY_RUN, default=True): cv.boolean,
+    }
+)
+
+
+class BaseFeeManager:
+    """Holds the configuration of one entry and runs base fee calculations/backfills."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.last_result: BaseFeeResult | None = None
+        self.cost_entity_id: str | None = None
+        self._lock = asyncio.Lock()
+
+    @property
+    def name(self) -> str:
+        return self.entry.data.get(CONF_NAME, self.entry.title)
+
+    @property
+    def energy_type(self) -> str:
+        return self.entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+
+    @property
+    def start(self) -> datetime | None:
+        value = self.entry.options.get(CONF_START, self.entry.data.get(CONF_START))
+        return dt_util.parse_datetime(value) if value else None
+
+    @property
+    def cutoff(self) -> datetime | None:
+        value = self.entry.options.get(CONF_CUTOFF, self.entry.data.get(CONF_CUTOFF))
+        return dt_util.parse_datetime(value) if value else None
+
+    @property
+    def periods(self) -> list[FeePeriod]:
+        return [FeePeriod.from_dict(p) for p in self.entry.options.get(CONF_PERIODS, [])]
+
+    def resolve_cost_entity_id(self) -> str:
+        """Return the entity_id of this entry's base fee cost sensor."""
+        if self.cost_entity_id:
+            return self.cost_entity_id
+        registry = er.async_get(self.hass)
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{self.entry.entry_id}_cost"
+        )
+        if not entity_id:
+            raise ServiceValidationError("Base fee cost sensor is not registered yet")
+        self.cost_entity_id = entity_id
+        return entity_id
+
+    async def async_run(self, dry_run: bool) -> BaseFeeResult:
+        """Run the calculation and (optionally) write historic base fee statistics."""
+        is_de = (self.hass.config.language or "").lower().startswith("de")
+        if not self.periods:
+            raise ServiceValidationError(
+                "Keine Grundgebühr-Zeiträume hinterlegt – bitte unter "
+                "„Konfigurieren → Tarifzeitraum hinzufügen“ mindestens einen Tarif eintragen."
+                if is_de
+                else "No fee periods configured – please add at least one period under "
+                "Configure → Add fee period."
+            )
+        if self.start is None:
+            raise ServiceValidationError(
+                "Kein Startdatum für die Nachberechnung konfiguriert – bitte unter "
+                "„Konfigurieren → Zeitraum“ ein Startdatum festlegen."
+                if is_de
+                else "No backfill start date configured – please set a start date under "
+                "Configure → Time range."
+            )
+        if self._lock.locked():
+            raise ServiceValidationError("A base fee calculation is already running")
+
+        cost_entity_id = self.resolve_cost_entity_id()
+        cutoff = self.cutoff
+        if cutoff is None:
+            cutoff = await async_detect_first_statistic(self.hass, cost_entity_id)
+            if cutoff is None:
+                cutoff = floor_to_hour(dt_util.utcnow())
+
+        async with self._lock:
+            result = await async_backfill_base_fee(
+                self.hass,
+                cost_statistic=cost_entity_id,
+                start=self.start,
+                cutoff=cutoff,
+                periods=self.periods,
+                dry_run=dry_run,
+            )
+
+        self.last_result = result
+        async_dispatcher_send(self.hass, signal_result_updated(self.entry.entry_id))
+        if not dry_run:
+            async_dispatcher_send(
+                self.hass, signal_cost_updated(self.entry.entry_id), result
+            )
+        self._notify(result)
+        return result
+
+    def _notify(self, result: BaseFeeResult) -> None:
+        unit = result.unit or ""
+        is_de = (self.hass.config.language or "").lower().startswith("de")
+        start_str = dt_util.as_local(result.start).strftime("%d.%m.%Y %H:%M")
+        cutoff_str = dt_util.as_local(result.cutoff).strftime("%d.%m.%Y %H:%M")
+
+        if result.dry_run:
+            title = (
+                f"Grundgebühr-Vorschau: {self.entry.title}"
+                if is_de
+                else f"Base Fee Preview: {self.entry.title}"
+            )
+            lines = (
+                [
+                    f"**Kosten-Entität:** `{result.cost_statistic}`",
+                    f"**Zeitraum:** {start_str} bis {cutoff_str} ({result.hours} Stunden)",
+                    f"**Berechnete Grundgebühr:** **{result.cost:.2f} {unit}**",
+                    f"**Anpassung ab Stichtag:** {result.adjustment:+.2f} {unit}",
+                ]
+                if is_de
+                else [
+                    f"**Cost entity:** `{result.cost_statistic}`",
+                    f"**Range:** {start_str} to {cutoff_str} ({result.hours} hours)",
+                    f"**Calculated base fee:** **{result.cost:.2f} {unit}**",
+                    f"**Adjustment from cutoff:** {result.adjustment:+.2f} {unit}",
+                ]
+            )
+            if result.hours_without_fee:
+                lines.append(
+                    f"⚠️ **{result.hours_without_fee} Stunden** ohne Tarifzeitraum! "
+                    "Schreiben ist blockiert, bis alle Zeiträume abgedeckt sind."
+                    if is_de
+                    else f"⚠️ **{result.hours_without_fee} hours** without a fee period! "
+                    "Writing is blocked until all hours are covered."
+                )
+            else:
+                lines.append(
+                    "_Noch nichts geschrieben. Zum Übernehmen „Kosten schreiben“ drücken._"
+                    if is_de
+                    else "_Nothing written yet. Press 'Write costs' to apply._"
+                )
+        else:
+            title = (
+                f"Grundgebühr geschrieben: {self.entry.title}"
+                if is_de
+                else f"Base Fee Written: {self.entry.title}"
+            )
+            lines = (
+                [
+                    f"**Kosten-Entität:** `{result.cost_statistic}`",
+                    f"**Geschrieben:** {result.hours} Stunden ({start_str} bis {cutoff_str})",
+                    f"**Gesamtkosten:** **{result.cost:.2f} {unit}**",
+                    f"**Folgezeilen verschoben um:** {result.adjustment:+.2f} {unit}",
+                ]
+                if is_de
+                else [
+                    f"**Cost entity:** `{result.cost_statistic}`",
+                    f"**Written:** {result.hours} hours ({start_str} to {cutoff_str})",
+                    f"**Total base fee:** **{result.cost:.2f} {unit}**",
+                    f"**Subsequent rows shifted by:** {result.adjustment:+.2f} {unit}",
+                ]
+            )
+
+        persistent_notification.async_create(
+            self.hass,
+            "\n".join(lines),
+            title=title,
+            notification_id=f"{DOMAIN}_{self.entry.entry_id}",
+        )
+
+
+type BaseFeeConfigEntry = ConfigEntry[BaseFeeManager]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the domain service."""
+
+    async def handle_run(call: ServiceCall) -> ServiceResponse:
+        entry_id: str = call.data[ATTR_CONFIG_ENTRY_ID]
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            raise ServiceValidationError(f"Unknown config entry '{entry_id}'")
+        if entry.state is not ConfigEntryState.LOADED:
+            raise ServiceValidationError(f"Config entry '{entry_id}' is not loaded")
+
+        result = await entry.runtime_data.async_run(dry_run=call.data[ATTR_DRY_RUN])
+        return result.as_dict()
+
+    if not hass.services.has_service(DOMAIN, SERVICE_RUN):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_RUN,
+            handle_run,
+            schema=SERVICE_RUN_SCHEMA,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> bool:
+    """Set up Energy Base Fee from a config entry."""
+    entry.runtime_data = BaseFeeManager(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    return True
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

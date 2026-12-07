@@ -1,0 +1,18 @@
+run:
+  name: Run base fee backfill
+  description: Calculate (or write) historic base fee statistics for one configuration entry.
+  fields:
+    config_entry_id:
+      name: Configuration entry
+      description: Entry ID of the Energy Base Fee integration instance.
+      required: true
+      example: "01JABCDEF1234567890"
+      selector:
+        config_entry:
+          integration: energy_base_fee
+    dry_run:
+      name: Dry run (preview only)
+      description: When enabled, nothing is written to the database.
+      default: true
+      selector:
+        boolean:

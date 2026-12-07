@@ -1,0 +1,127 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Energie-Grundgebühr einrichten",
+        "description": "Erstellt eine virtuelle 0-Verbrauch-Energiequelle und einen kumulativen Grundgebühr-Kostensensor für das Energy Dashboard.",
+        "data": {
+          "name": "Name",
+          "energy_type": "Energieart",
+          "start": "Startdatum für Rückberechnung (optional)"
+        }
+      },
+      "period": {
+        "title": "Grundgebühr-Zeitraum hinzufügen",
+        "description": "Monatliche Grundgebühr und Gültigkeitszeitraum angeben. Bisher erfasst: {count}.",
+        "data": {
+          "start": "Gültig ab",
+          "end": "Gültig bis (optional)",
+          "monthly_fee": "Monatliche Grundgebühr",
+          "add_another": "Weiteren Tarifzeitraum hinzufügen"
+        }
+      }
+    },
+    "error": {
+      "invalid_fee": "Die monatliche Grundgebühr darf nicht negativ sein.",
+      "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
+      "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum.",
+      "invalid_datetime": "Ungültiges Datums-/Zeitformat."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Energie-Grundgebühr konfigurieren",
+        "menu_options": {
+          "add_period": "Tarifzeitraum hinzufügen",
+          "edit_period": "Tarifzeitraum bearbeiten",
+          "remove_period": "Tarifzeitraum entfernen",
+          "time_range": "Start & Stichtag anpassen"
+        }
+      },
+      "add_period": {
+        "title": "Tarifzeitraum hinzufügen",
+        "data": {
+          "start": "Gültig ab",
+          "end": "Gültig bis (optional)",
+          "monthly_fee": "Monatliche Grundgebühr",
+          "back": "Zurück ohne Speichern"
+        }
+      },
+      "edit_period": {
+        "title": "Tarifzeitraum zum Bearbeiten wählen",
+        "data": {
+          "edit": "Tarifzeitraum",
+          "back": "Zurück"
+        }
+      },
+      "edit_period_detail": {
+        "title": "Tarifzeitraum bearbeiten",
+        "data": {
+          "start": "Gültig ab",
+          "end": "Gültig bis (optional)",
+          "monthly_fee": "Monatliche Grundgebühr",
+          "back": "Zurück ohne Speichern"
+        }
+      },
+      "remove_period": {
+        "title": "Tarifzeitraum entfernen",
+        "data": {
+          "remove": "Zu entfernender Zeitraum",
+          "back": "Zurück ohne Entfernen"
+        }
+      },
+      "time_range": {
+        "title": "Zeitraum für Nachberechnung",
+        "description": "Stichtag leer lassen, um automatisch die erste vorhandene Statistik (oder aktuelle Stunde) zu verwenden.",
+        "data": {
+          "start": "Start der Nachberechnung",
+          "cutoff": "Stichtag (optional)",
+          "back": "Zurück ohne Speichern"
+        }
+      }
+    },
+    "error": {
+      "invalid_fee": "Die monatliche Grundgebühr darf nicht negativ sein.",
+      "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
+      "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum.",
+      "start_after_cutoff": "Das Startdatum muss vor dem Stichtag liegen."
+    }
+  },
+  "selector": {
+    "energy_type": {
+      "options": {
+        "electricity": "Strom (kWh)",
+        "gas": "Gas (m³)",
+        "water": "Wasser (m³)"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "calculate_preview": {
+        "name": "Vorschau berechnen"
+      },
+      "write_costs": {
+        "name": "Kosten schreiben"
+      }
+    },
+    "sensor": {
+      "virtual_energy": {
+        "name": "Energie (0-Verbrauch)"
+      },
+      "base_fee_cost": {
+        "name": "Grundgebühr-Kosten"
+      },
+      "current_monthly_fee": {
+        "name": "Aktuelle Monatsgebühr"
+      },
+      "calculated_cost": {
+        "name": "Berechnete historische Kosten"
+      },
+      "fee_periods": {
+        "name": "Tarifzeiträume"
+      }
+    }
+  }
+}

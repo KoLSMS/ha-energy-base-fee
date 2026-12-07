@@ -1,0 +1,15 @@
+{
+  "domain": "energy_base_fee",
+  "name": "Energy Base Fee",
+  "after_dependencies": ["energy"],
+  "categories": ["energy"],
+  "codeowners": ["@KoLSMS"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/KoLSMS/ha-energy-base-fee",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/KoLSMS/ha-energy-base-fee/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

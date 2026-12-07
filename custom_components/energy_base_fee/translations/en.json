@@ -1,0 +1,127 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Energy Base Fee",
+        "description": "Create a virtual 0-consumption energy source and a cumulative base fee cost sensor for the Energy Dashboard.",
+        "data": {
+          "name": "Name",
+          "energy_type": "Energy type",
+          "start": "Start date for historic backfill (optional)"
+        }
+      },
+      "period": {
+        "title": "Add monthly base fee period",
+        "description": "Enter the monthly base fee and its validity period. Configured so far: {count}.",
+        "data": {
+          "start": "Valid from",
+          "end": "Valid until (optional)",
+          "monthly_fee": "Monthly base fee",
+          "add_another": "Add another fee period"
+        }
+      }
+    },
+    "error": {
+      "invalid_fee": "Monthly base fee must not be negative.",
+      "end_before_start": "End date must not be before start date.",
+      "overlapping_periods": "This period overlaps with an existing fee period.",
+      "invalid_datetime": "Invalid date/time format."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Energy Base Fee",
+        "menu_options": {
+          "add_period": "Add fee period",
+          "edit_period": "Edit fee period",
+          "remove_period": "Remove fee period",
+          "time_range": "Backfill start & cutoff"
+        }
+      },
+      "add_period": {
+        "title": "Add fee period",
+        "data": {
+          "start": "Valid from",
+          "end": "Valid until (optional)",
+          "monthly_fee": "Monthly base fee",
+          "back": "Back without saving"
+        }
+      },
+      "edit_period": {
+        "title": "Select fee period to edit",
+        "data": {
+          "edit": "Fee period",
+          "back": "Back"
+        }
+      },
+      "edit_period_detail": {
+        "title": "Edit fee period",
+        "data": {
+          "start": "Valid from",
+          "end": "Valid until (optional)",
+          "monthly_fee": "Monthly base fee",
+          "back": "Back without saving"
+        }
+      },
+      "remove_period": {
+        "title": "Remove fee period",
+        "data": {
+          "remove": "Fee period to remove",
+          "back": "Back without removing"
+        }
+      },
+      "time_range": {
+        "title": "Backfill time range",
+        "description": "Leave cutoff empty to automatically use the first existing statistic (or current hour).",
+        "data": {
+          "start": "Backfill start",
+          "cutoff": "Cutoff (optional)",
+          "back": "Back without saving"
+        }
+      }
+    },
+    "error": {
+      "invalid_fee": "Monthly base fee must not be negative.",
+      "end_before_start": "End date must not be before start date.",
+      "overlapping_periods": "This period overlaps with an existing fee period.",
+      "start_after_cutoff": "Start date must be before the cutoff."
+    }
+  },
+  "selector": {
+    "energy_type": {
+      "options": {
+        "electricity": "Electricity (kWh)",
+        "gas": "Gas (m³)",
+        "water": "Water (m³)"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "calculate_preview": {
+        "name": "Calculate preview"
+      },
+      "write_costs": {
+        "name": "Write costs"
+      }
+    },
+    "sensor": {
+      "virtual_energy": {
+        "name": "Energy (0-consumption)"
+      },
+      "base_fee_cost": {
+        "name": "Base fee costs"
+      },
+      "current_monthly_fee": {
+        "name": "Current monthly fee"
+      },
+      "calculated_cost": {
+        "name": "Calculated historic costs"
+      },
+      "fee_periods": {
+        "name": "Fee periods"
+      }
+    }
+  }
+}
