@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="custom_components/energy_base_fee/brand/icon.png" alt="Energy Base Fee" width="128" />
+</p>
+
 <h1 align="center">Energy Base Fee for Home Assistant</h1>
 
 <p align="center">
