@@ -1,6 +1,6 @@
 # Energy Base Fee for Home Assistant
 
-Include monthly fixed base fees (**Grundgebühr**) for **electricity, gas, and water** directly in the Home Assistant **Energy Dashboard** — both **ongoing (pro-rata hourly)** and **retroactively (backfill)**.
+Include monthly fixed base fees for **electricity, gas, and water** directly in the Home Assistant **Energy Dashboard** — both **ongoing (pro-rata hourly)** and **retroactively (backfill)**.
 
 ## How it works
 

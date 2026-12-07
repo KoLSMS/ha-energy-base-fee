@@ -81,7 +81,7 @@ def _format_period_label(period: dict[str, Any], currency: str) -> str:
         else "…"
     )
     fee = float(period[CONF_PERIOD_FEE])
-    return f"{start} – {end}: {fee:.2f} {currency}/Monat"
+    return f"{start} – {end}: {fee:.2f} {currency}/month"
 
 
 class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -117,7 +117,7 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         schema = vol.Schema(
             {
-                vol.Required(CONF_NAME, default="Strom Grundgebühr"): selector.TextSelector(),
+                vol.Required(CONF_NAME, default="Electricity Base Fee"): selector.TextSelector(),
                 vol.Required(
                     CONF_ENERGY_TYPE, default=ENERGY_TYPE_ELECTRICITY
                 ): selector.SelectSelector(
