@@ -1,16 +1,98 @@
-# Energy Base Fee for Home Assistant
+<h1 align="center">Energy Base Fee for Home Assistant</h1>
 
-Include monthly fixed base fees for **electricity, gas, and water** directly in the Home Assistant **Energy Dashboard** — both **ongoing (pro-rata hourly)** and **retroactively (backfill)**.
+<p align="center">
+  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-HACS-41BDF5.svg" alt="HACS" /></a>
+  <a href="https://github.com/KoLSMS/ha-energy-base-fee/actions/workflows/validate.yml"><img src="https://github.com/KoLSMS/ha-energy-base-fee/actions/workflows/validate.yml/badge.svg" alt="Validate" /></a>
+  <a href="https://ko-fi.com/kolsms"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-FF5E5B.svg?logo=ko-fi&logoColor=white" alt="Buy me a coffee" /></a>
+</p>
+
+<p align="center">
+  Include monthly fixed base fees for <strong>electricity, gas, and water</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing (pro-rata hourly)</strong> and <strong>retroactively (backfill)</strong>.
+</p>
+
+## Why?
+
+Home Assistant's Energy Dashboard calculates energy costs solely from consumption (`kWh` or `m³`) multiplied by a unit price. Monthly fixed base fees (standing charges / meter rental fees) are not supported natively — which means your total energy costs in the Energy Dashboard are always lower than your actual utility bill.
+
+**Energy Base Fee** closes this gap without touching your existing kWh/m³ price configuration:
+
+- **Your existing meter & kWh/m³ prices stay untouched.**
+- **The base fee appears as its own line item** in the Energy Dashboard and is automatically included in your total energy costs.
+
+## Features
+
+- **Ongoing pro-rata calculation:** Every hour, the cost sensor automatically adds `monthly_fee / hours_in_month` (DST-aware for exact monthly totals) and catches up any missed hours after a restart.
+- **Supports electricity, gas, and water:** Choose `electricity` (`kWh`), `gas` (`m³`), or `water` (`m³`) during setup.
+- **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) without overlapping gaps.
+- **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database — with seamless continuity for later rows.
+- **English & German UI:** Automatically uses German when Home Assistant is set to German, and English for all other languages.
+
+> [!IMPORTANT]
+> **How it appears in the Energy Dashboard**
+> Because the Energy Dashboard requires every cost statistic to be linked to an energy/gas/water source, this integration creates a virtual **0-consumption** source (`0.0 kWh` / `0.0 m³`) alongside the cumulative **Base fee costs** sensor. You add both as a separate entry in the Energy Dashboard so your consumption totals remain accurate while the fixed costs are added to your total bill.
 
 ## How it works
 
-1. Creates a virtual **0-consumption energy/gas/water sensor** (`0.0 kWh` / `0.0 m³`) and a **cumulative base fee cost sensor** (`EUR`, `USD`, …).
-2. Every hour, the cost sensor automatically adds the exact pro-rata hourly share of your monthly base fee (`monthly_fee / hours_in_month`, DST-aware).
-3. In the **Home Assistant Energy Dashboard**, add the virtual 0-consumption sensor as an additional source (Grid consumption, Gas, or Water) and choose **"Use an entity tracking the total costs"** → select the **Base fee costs** sensor.
-4. Your existing kWh/m³ price configuration stays completely untouched, while the Energy Dashboard now shows the base fee as a separate line item and includes it in your total energy costs.
+1. Creates a virtual energy/gas/water sensor that stays at `0.0` (`kWh` or `m³`) and a cumulative monetary cost sensor (`EUR`, `USD`, …).
+2. Every hour at `:00:05`, the cost sensor adds the exact pro-rata share of the currently active monthly base fee.
+3. When backfilling historic periods, it computes the hourly running total from your configured **Start** up to the **Cutoff** (auto-detected or manually set) and imports the statistics into the recorder database.
+4. Any existing rows from the cutoff onwards are shifted by the difference so the Energy Dashboard shows no jump or spike.
 
-## Retroactive Backfill & Tariff Changes
+## Installation
 
-- Configure multiple **fee periods** (valid from / valid until / monthly fee).
-- Use **Calculate preview** (`button.…_calculate_preview`) to check the historic calculation without writing anything.
-- Use **Write costs** (`button.…_write_costs`) to import hourly historic statistics into the recorder database and shift subsequent rows seamlessly.
+### HACS (recommended)
+
+[![Open your Home Assistant instance and open a repository in the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=KoLSMS&repository=ha-energy-base-fee&category=integration)
+
+1. Click the button above (or go to *HACS* → ⋮ → *Custom repositories* and add `https://github.com/KoLSMS/ha-energy-base-fee` with category *Integration*).
+2. Install **Energy Base Fee** and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/energy_base_fee` to `/config/custom_components/` and restart Home Assistant.
+
+## Configuration
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=energy_base_fee)
+
+*Settings → Devices & services → Add integration → Energy Base Fee*
+
+1. **Name & Energy type:** Give the entry a clear name (e.g. `Electricity Base Fee`) and choose `Electricity (kWh)`, `Gas (m³)`, or `Water (m³)`.
+2. **Start date (optional):** Set a start date if you want to backfill past months.
+3. **Fee periods:** Enter the monthly base fee with "valid from" and an optional "valid until". You can add, edit, or remove periods anytime via **Configure**.
+4. **Add to Energy Dashboard:**
+   - Go to *Settings → Dashboards → Energy*.
+   - Under *Electricity grid* / *Gas consumption* / *Water consumption*, click *Add consumption*.
+   - Select the new **`… Energy (0-consumption)`** sensor.
+   - Choose **"Use an entity tracking the total costs"** and select the **`… Base fee costs`** sensor.
+
+## Usage
+
+| Entity | Purpose |
+|---|---|
+| `sensor.…_energy_0_consumption` | Virtual `0.0` energy/gas/water source for the Energy Dashboard. |
+| `sensor.…_base_fee_costs` | Cumulative base fee cost sensor (select under *total costs* in the Energy Dashboard). |
+| `sensor.…_current_monthly_fee` | Diagnostic sensor showing the currently active monthly base fee. |
+| `button.…_calculate_preview` | Dry-run preview of historic base fee costs (writes nothing). |
+| `button.…_write_costs` | Writes historic base fee statistics to the recorder database. |
+| `sensor.…_calculated_historic_costs` | Result of the last preview/write run, with details as attributes. |
+
+There is also the action `energy_base_fee.run` (with `dry_run: true/false` and response data).
+
+> [!CAUTION]
+> Backfilling modifies long-term statistics in the recorder database. **Create a backup first** and check the preview before pressing **Write costs**.
+
+## Limitations
+
+- **Pro-rata hourly booking only:** Monthly fees are distributed evenly across all hours of each calendar month rather than booked as a single lump sum on one day.
+- **Separate line item in the Energy Dashboard:** Appears as a `0 kWh` / `0 m³` entry alongside your actual meter so your existing unit-price setup does not need to be replaced.
+
+## Support
+
+If this integration helps you track your true energy costs in Home Assistant and you'd like to buy me a coffee:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/kolsms)
+
+## License
+
+[MIT](LICENSE)
