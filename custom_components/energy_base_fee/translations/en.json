@@ -127,6 +127,12 @@
       "calculated_cost": {
         "name": "Calculated historic costs"
       },
+      "recalculation_start": {
+        "name": "Backfill start"
+      },
+      "recalculation_end": {
+        "name": "Backfill cutoff"
+      },
       "fee_periods": {
         "name": "Fee periods"
       }

@@ -127,6 +127,12 @@
       "calculated_cost": {
         "name": "Berechnete historische Kosten"
       },
+      "recalculation_start": {
+        "name": "Start der Nachberechnung"
+      },
+      "recalculation_end": {
+        "name": "Stichtag der Nachberechnung"
+      },
       "fee_periods": {
         "name": "Tarifzeiträume"
       }

@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.5] - 2026-12-08
+
+### Added
+- Diagnostic sensors **Backfill start** (`recalculation_start`) and **Backfill cutoff** (`recalculation_end`) on the device page so the effective historic calculation range is visible at a glance.
+
 ## [1.0.4] - 2026-12-08
 
 ### Fixed
