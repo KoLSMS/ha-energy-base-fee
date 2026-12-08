@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.12] - 2026-12-08
+
+### Changed
+- Options flow now returns to the configuration menu after adding, editing, or removing a period or changing the backfill start, with an explicit **Save & close** menu option (matching `ha-energy-cost-backfill`).
+
 ## [1.0.11] - 2026-12-08
 
 ### Changed

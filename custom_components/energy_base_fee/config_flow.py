@@ -233,6 +233,9 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         self._periods: list[dict[str, Any]] = list(
             config_entry.options.get(CONF_PERIODS, [])
         )
+        self._start: str | None = config_entry.options.get(
+            CONF_START, config_entry.data.get(CONF_START)
+        )
         self._edit_index: int | None = None
 
     async def async_step_init(
@@ -241,7 +244,7 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         options = ["add_period"]
         if self._periods:
             options.extend(["edit_period", "remove_period"])
-        options.append("time_range")
+        options.extend(["time_range", "save"])
         return self.async_show_menu(step_id="init", menu_options=options)
 
     async def async_step_add_period(
@@ -255,7 +258,7 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
             if period_dict is not None:
                 self._periods.append(period_dict)
                 self._periods.sort(key=lambda p: p[CONF_PERIOD_START])
-                return self._save_options()
+                return await self.async_step_init()
 
         schema = vol.Schema(
             {
@@ -324,7 +327,7 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
             if period_dict is not None:
                 self._periods[self._edit_index] = period_dict
                 self._periods.sort(key=lambda p: p[CONF_PERIOD_START])
-                return self._save_options()
+                return await self.async_step_init()
 
         schema_dict: dict[Any, Any] = {
             vol.Required(
@@ -365,7 +368,7 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
                 return await self.async_step_init()
             idx = int(user_input[CONF_REMOVE])
             self._periods.pop(idx)
-            return self._save_options()
+            return await self.async_step_init()
 
         currency = self.hass.config.currency
         is_de = (self.hass.config.language or "").lower().startswith("de")
@@ -393,22 +396,14 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         if user_input is not None:
             if user_input.get(CONF_BACK):
                 return await self.async_step_init()
-            new_options = dict(self._entry.options)
             raw_start = user_input.get(CONF_START)
             start_dt = dt_util.parse_datetime(str(raw_start)) if raw_start else None
-            new_options[CONF_START] = (
-                dt_util.as_utc(start_dt).isoformat() if start_dt else None
-            )
-            new_options[CONF_PERIODS] = self._periods
-            return self.async_create_entry(title="", data=new_options)
-
-        current_start = self._entry.options.get(
-            CONF_START, self._entry.data.get(CONF_START)
-        )
+            self._start = dt_util.as_utc(start_dt).isoformat() if start_dt else None
+            return await self.async_step_init()
 
         schema_dict: dict[Any, Any] = {}
-        if current_start:
-            schema_dict[vol.Optional(CONF_START, default=current_start)] = (
+        if self._start:
+            schema_dict[vol.Optional(CONF_START, default=self._start)] = (
                 selector.DateTimeSelector()
             )
         else:
@@ -421,7 +416,10 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
             step_id="time_range", data_schema=vol.Schema(schema_dict)
         )
 
-    def _save_options(self) -> ConfigFlowResult:
+    async def async_step_save(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         new_options = dict(self._entry.options)
+        new_options[CONF_START] = self._start
         new_options[CONF_PERIODS] = self._periods
         return self.async_create_entry(title="", data=new_options)

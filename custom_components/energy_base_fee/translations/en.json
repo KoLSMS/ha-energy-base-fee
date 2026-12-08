@@ -47,7 +47,8 @@
           "add_period": "Add fee period",
           "edit_period": "Edit fee period",
           "remove_period": "Remove fee period",
-          "time_range": "Backfill start"
+          "time_range": "Backfill start",
+          "save": "Save & close"
         }
       },
       "add_period": {

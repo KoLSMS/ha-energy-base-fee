@@ -47,7 +47,8 @@
           "add_period": "Tarifzeitraum hinzufügen",
           "edit_period": "Tarifzeitraum bearbeiten",
           "remove_period": "Tarifzeitraum entfernen",
-          "time_range": "Start der Nachberechnung"
+          "time_range": "Start der Nachberechnung",
+          "save": "Speichern & schließen"
         }
       },
       "add_period": {
