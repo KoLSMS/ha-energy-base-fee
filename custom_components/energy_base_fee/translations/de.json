@@ -15,6 +15,9 @@
           "name": "Name",
           "start": "Startdatum für Rückberechnung (optional)",
           "back": "Zurück zum vorherigen Schritt"
+        },
+        "data_description": {
+          "end": "Leer lassen, wenn der Tarif ohne Enddatum fortlaufend gilt."
         }
       },
       "period": {
@@ -26,6 +29,9 @@
           "monthly_fee": "Monatliche Grundgebühr",
           "add_another": "Weiteren Tarifzeitraum hinzufügen",
           "back": "Zurück zum vorherigen Schritt"
+        },
+        "data_description": {
+          "end": "Leer lassen, wenn der Tarif ohne Enddatum fortlaufend gilt."
         }
       }
     },
@@ -54,6 +60,9 @@
           "end": "Gültig bis (optional)",
           "monthly_fee": "Monatliche Grundgebühr",
           "back": "Zurück ohne Speichern"
+        },
+        "data_description": {
+          "end": "Leer lassen, wenn der Tarif ohne Enddatum fortlaufend gilt."
         }
       },
       "edit_period": {
@@ -70,6 +79,9 @@
           "end": "Gültig bis (optional)",
           "monthly_fee": "Monatliche Grundgebühr",
           "back": "Zurück ohne Speichern"
+        },
+        "data_description": {
+          "end": "Leer lassen, wenn der Tarif ohne Enddatum fortlaufend gilt."
         }
       },
       "remove_period": {

@@ -15,6 +15,9 @@
           "name": "Name",
           "start": "Start date for historic backfill (optional)",
           "back": "Back to previous step"
+        },
+        "data_description": {
+          "end": "Leave empty if this tariff has no end date (ongoing)."
         }
       },
       "period": {
@@ -26,6 +29,9 @@
           "monthly_fee": "Monthly base fee",
           "add_another": "Add another fee period",
           "back": "Back to previous step"
+        },
+        "data_description": {
+          "end": "Leave empty if this tariff has no end date (ongoing)."
         }
       }
     },
@@ -54,6 +60,9 @@
           "end": "Valid until (optional)",
           "monthly_fee": "Monthly base fee",
           "back": "Back without saving"
+        },
+        "data_description": {
+          "end": "Leave empty if this tariff has no end date (ongoing)."
         }
       },
       "edit_period": {
@@ -70,6 +79,9 @@
           "end": "Valid until (optional)",
           "monthly_fee": "Monthly base fee",
           "back": "Back without saving"
+        },
+        "data_description": {
+          "end": "Leave empty if this tariff has no end date (ongoing)."
         }
       },
       "remove_period": {

@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.7] - 2026-12-08
+
+### Added
+- Added field helper text (`data_description`) below **Valid until (optional)** explaining that leaving it empty keeps the tariff active and ongoing without an end date.
+
 ## [1.0.6] - 2026-12-08
 
 ### Changed
