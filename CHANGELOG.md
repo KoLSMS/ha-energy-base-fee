@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.6] - 2026-12-08
+
+### Changed
+- Display open-ended fee periods as `ab <date>` (German) / `from <date>` (English) instead of `offen` / `open` so it is immediately clear that the tariff is currently active and ongoing.
+
 ## [1.0.5] - 2026-12-08
 
 ### Added
