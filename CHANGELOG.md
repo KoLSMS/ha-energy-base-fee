@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.14] - 2026-12-08
+
+### Added
+- Automatically check on every Home Assistant startup whether the entry's energy and cost sensors are linked in the Energy Dashboard; keep showing the setup reminder notification until both are configured, and dismiss it automatically once done.
+
 ## [1.0.13] - 2026-12-08
 
 ### Changed

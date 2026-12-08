@@ -10,8 +10,9 @@ import voluptuous as vol
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import (
+    Event,
     HomeAssistant,
     ServiceCall,
     ServiceResponse,
@@ -235,20 +236,56 @@ async def async_setup_entry(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> b
     entry.runtime_data = BaseFeeManager(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    if not entry.data.get("setup_notified"):
-        _notify_energy_dashboard_setup(hass, entry)
-        hass.config_entries.async_update_entry(
-            entry, data={**entry.data, "setup_notified": True}
+    async def _check_energy_dashboard(_event: Event | None = None) -> None:
+        await _async_remind_if_missing_in_energy_dashboard(hass, entry)
+
+    if hass.is_running:
+        hass.async_create_task(_check_energy_dashboard())
+    else:
+        entry.async_on_unload(
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _check_energy_dashboard)
         )
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
 
-def _notify_energy_dashboard_setup(
+def _collect_strings(obj: object, out: set[str]) -> None:
+    """Recursively collect all string values from nested dicts/lists."""
+    if isinstance(obj, str):
+        out.add(obj)
+    elif isinstance(obj, dict):
+        for val in obj.values():
+            _collect_strings(val, out)
+    elif isinstance(obj, list):
+        for item in obj:
+            _collect_strings(item, out)
+
+
+async def _async_is_configured_in_energy_dashboard(
+    hass: HomeAssistant, energy_entity: str | None, cost_entity: str | None
+) -> bool | None:
+    """Return True if both entities are in Energy Dashboard prefs, False if not, None if unknown."""
+    if not energy_entity or not cost_entity:
+        return None
+    try:
+        from homeassistant.components.energy.data import async_get_manager
+
+        manager = await async_get_manager(hass)
+        if manager.data is None:
+            return False
+        strings: set[str] = set()
+        _collect_strings(manager.data.get("energy_sources", []), strings)
+        return energy_entity in strings and cost_entity in strings
+    except Exception:  # pragma: no cover - defensive against HA internal changes
+        _LOGGER.debug("Could not inspect Energy Dashboard preferences", exc_info=True)
+        return None
+
+
+async def _async_remind_if_missing_in_energy_dashboard(
     hass: HomeAssistant, entry: BaseFeeConfigEntry
 ) -> None:
-    """Show a one-time notification explaining how to add the entities to the Energy Dashboard."""
+    """Notify if the entry's entities are not yet linked in the Energy Dashboard."""
     registry = er.async_get(hass)
     energy_entity = registry.async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_energy"
@@ -256,6 +293,28 @@ def _notify_energy_dashboard_setup(
     cost_entity = registry.async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_cost"
     )
+    notification_id = f"{DOMAIN}_setup_{entry.entry_id}"
+
+    configured = await _async_is_configured_in_energy_dashboard(
+        hass, energy_entity, cost_entity
+    )
+    if configured is True:
+        persistent_notification.async_dismiss(hass, notification_id)
+        return
+    if configured is None:
+        return
+
+    _notify_energy_dashboard_setup(hass, entry, energy_entity, cost_entity, notification_id)
+
+
+def _notify_energy_dashboard_setup(
+    hass: HomeAssistant,
+    entry: BaseFeeConfigEntry,
+    energy_entity: str | None,
+    cost_entity: str | None,
+    notification_id: str,
+) -> None:
+    """Show a notification explaining how to add the entities to the Energy Dashboard."""
     energy_type = entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
     is_de = (hass.config.language or "").lower().startswith("de")
 
@@ -269,7 +328,7 @@ def _notify_energy_dashboard_setup(
         title = f"Nächster Schritt: {entry.title} im Energy Dashboard hinzufügen"
         message = "\n".join(
             [
-                "Die Entitäten wurden angelegt, müssen aber noch einmalig im **Energy Dashboard** verknüpft werden, damit die Grundgebühr dort erscheint:",
+                "Die Entitäten sind noch nicht im **Energy Dashboard** verknüpft, daher wird die Grundgebühr dort aktuell noch nicht berücksichtigt:",
                 "",
                 f"1. Öffne [Einstellungen → Dashboards → Energy](/config/energy) → **{section}**.",
                 f"2. Wähle als Verbrauchs-Entität: `{energy_entity or 'sensor.…_energie_0_verbrauch'}`",
@@ -287,7 +346,7 @@ def _notify_energy_dashboard_setup(
         title = f"Next step: Add {entry.title} to the Energy Dashboard"
         message = "\n".join(
             [
-                "The entities have been created, but still need to be added once in the **Energy Dashboard** so the base fee appears there:",
+                "The entities are not yet linked in the **Energy Dashboard**, so the base fee is not included there yet:",
                 "",
                 f"1. Open [Settings → Dashboards → Energy](/config/energy) → **{section}**.",
                 f"2. Select the consumption entity: `{energy_entity or 'sensor.…_energy_0_consumption'}`",
@@ -300,7 +359,7 @@ def _notify_energy_dashboard_setup(
         hass,
         message,
         title=title,
-        notification_id=f"{DOMAIN}_setup_{entry.entry_id}",
+        notification_id=notification_id,
     )
 
 
