@@ -43,7 +43,7 @@ Home Assistant's Energy Dashboard calculates energy costs solely from consumptio
 
 1. Creates a virtual energy/gas/water sensor that stays at `0.0` (`kWh` or `m³`) and a cumulative monetary cost sensor (`EUR`, `USD`, …).
 2. Every hour at `:00:05`, the cost sensor adds the exact pro-rata share of the currently active monthly base fee.
-3. When backfilling historic periods, it computes the hourly running total from your configured **Start** (or the earliest fee period) up to the current full hour and imports the statistics into the recorder database.
+3. When backfilling historic periods, it computes the hourly running total from the earliest configured fee period up to the current full hour and imports the statistics into the recorder database.
 4. The live cost sensor is automatically synced to that exact total so ongoing hourly updates continue seamlessly.
 
 ## Installation
@@ -66,7 +66,7 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 *Settings → Devices & services → Add integration → Energy Base Fee*
 
 1. **Energy type:** Choose `Electricity (kWh)`, `Gas (m³)`, or `Water (m³)`.
-2. **Name & Start date:** Adjust the pre-filled name if needed and optionally set a backfill start date (leave empty to automatically start from your earliest configured fee period).
+2. **Name:** Adjust the pre-filled name if needed.
 3. **Fee periods:** Enter the monthly base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
 4. **Add to Energy Dashboard:**
    - Go to *Settings → Dashboards → Energy*.

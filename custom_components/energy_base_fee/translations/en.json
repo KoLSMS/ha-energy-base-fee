@@ -9,11 +9,10 @@
         }
       },
       "details": {
-        "title": "Name & backfill start",
-        "description": "Adjust the pre-filled name if needed. Leave the start date empty to automatically backfill from the earliest configured fee period.",
+        "title": "Name",
+        "description": "Adjust the pre-filled name if needed.",
         "data": {
           "name": "Name",
-          "start": "Start date for historic backfill (optional)",
           "back": "Back to previous step"
         }
       },
@@ -35,8 +34,7 @@
     "error": {
       "invalid_fee": "Monthly base fee must not be negative.",
       "end_before_start": "End date must not be before start date.",
-      "overlapping_periods": "This period overlaps with an existing fee period.",
-      "invalid_datetime": "Invalid date/time format."
+      "overlapping_periods": "This period overlaps with an existing fee period."
     }
   },
   "options": {
@@ -47,7 +45,6 @@
           "add_period": "Add fee period",
           "edit_period": "Edit fee period",
           "remove_period": "Remove fee period",
-          "time_range": "Backfill start",
           "save": "Save & close"
         }
       },
@@ -87,14 +84,6 @@
         "data": {
           "remove": "Fee period to remove",
           "back": "Back without removing"
-        }
-      },
-      "time_range": {
-        "title": "Backfill start",
-        "description": "Leave empty to automatically start from the earliest configured fee period. Calculations always run up to the current hour.",
-        "data": {
-          "start": "Backfill start",
-          "back": "Back without saving"
         }
       }
     },

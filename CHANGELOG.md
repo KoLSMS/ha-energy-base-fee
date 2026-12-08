@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.13] - 2026-12-08
+
+### Changed
+- Removed the separate **Backfill start** input field from both the setup flow and the configuration menu — historic calculations now always start directly from the earliest configured fee period.
+
 ## [1.0.12] - 2026-12-08
 
 ### Changed

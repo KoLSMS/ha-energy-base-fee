@@ -9,11 +9,10 @@
         }
       },
       "details": {
-        "title": "Name & Startdatum",
-        "description": "Passe den vorausgefüllten Namen bei Bedarf an. Lasse das Startdatum leer, um automatisch ab dem frühesten Tarifzeitraum nachzuberechnen.",
+        "title": "Name",
+        "description": "Passe den vorausgefüllten Namen bei Bedarf an.",
         "data": {
           "name": "Name",
-          "start": "Startdatum für Rückberechnung (optional)",
           "back": "Zurück zum vorherigen Schritt"
         }
       },
@@ -35,8 +34,7 @@
     "error": {
       "invalid_fee": "Die monatliche Grundgebühr darf nicht negativ sein.",
       "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
-      "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum.",
-      "invalid_datetime": "Ungültiges Datums-/Zeitformat."
+      "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum."
     }
   },
   "options": {
@@ -47,7 +45,6 @@
           "add_period": "Tarifzeitraum hinzufügen",
           "edit_period": "Tarifzeitraum bearbeiten",
           "remove_period": "Tarifzeitraum entfernen",
-          "time_range": "Start der Nachberechnung",
           "save": "Speichern & schließen"
         }
       },
@@ -87,14 +84,6 @@
         "data": {
           "remove": "Zu entfernender Zeitraum",
           "back": "Zurück ohne Entfernen"
-        }
-      },
-      "time_range": {
-        "title": "Start der Nachberechnung",
-        "description": "Leer lassen, um automatisch ab dem frühesten Tarifzeitraum nachzuberechnen. Es wird immer bis zur aktuellen Stunde berechnet.",
-        "data": {
-          "start": "Start der Nachberechnung",
-          "back": "Zurück ohne Speichern"
         }
       }
     },

@@ -29,7 +29,6 @@ from .const import (
     CONF_ENERGY_TYPE,
     CONF_NAME,
     CONF_PERIODS,
-    CONF_START,
     DOMAIN,
     ENERGY_TYPE_ELECTRICITY,
     SERVICE_RUN,
@@ -76,11 +75,6 @@ class BaseFeeManager:
         return self.entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
 
     @property
-    def start(self) -> datetime | None:
-        value = self.entry.options.get(CONF_START, self.entry.data.get(CONF_START))
-        return dt_util.parse_datetime(value) if value else None
-
-    @property
     def periods(self) -> list[FeePeriod]:
         return [FeePeriod.from_dict(p) for p in self.entry.options.get(CONF_PERIODS, [])]
 
@@ -108,12 +102,10 @@ class BaseFeeManager:
                 else "No fee periods configured – please add at least one period under "
                 "Configure → Add fee period."
             )
-        start = self.start
-        if start is None:
-            earliest_day = min(p.start for p in self.periods)
-            start = datetime.combine(
-                earliest_day, time.min, tzinfo=dt_util.get_default_time_zone()
-            )
+        earliest_day = min(p.start for p in self.periods)
+        start = datetime.combine(
+            earliest_day, time.min, tzinfo=dt_util.get_default_time_zone()
+        )
         if self._lock.locked():
             raise ServiceValidationError("A base fee calculation is already running")
 

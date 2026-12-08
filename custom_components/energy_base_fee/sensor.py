@@ -297,29 +297,22 @@ class BaseFeeStartSensor(SensorEntity):
     @property
     def native_value(self) -> str:
         is_de = (self._hass.config.language or "").lower().startswith("de")
-        start = self._manager.start
-        if start is not None:
-            return dt_util.as_local(start).strftime("%d.%m.%Y %H:%M")
         periods = self._manager.periods
         if periods:
             earliest_day = min(p.start for p in periods)
-            suffix = "automatisch" if is_de else "auto"
-            return f"{earliest_day.strftime('%d.%m.%Y')} 00:00 ({suffix})"
+            return f"{earliest_day.strftime('%d.%m.%Y')} 00:00"
         return "Keine Tarife" if is_de else "None"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        start = self._manager.start
-        effective = start
-        if effective is None and self._manager.periods:
+        effective = None
+        if self._manager.periods:
             earliest_day = min(p.start for p in self._manager.periods)
             effective = datetime.combine(
                 earliest_day, time.min, tzinfo=dt_util.get_default_time_zone()
             )
         return {
-            "configured_start": start.isoformat() if start else None,
             "effective_start": effective.isoformat() if effective else None,
-            "automatic": start is None,
         }
 
 

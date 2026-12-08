@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 import voluptuous as vol
@@ -28,7 +28,6 @@ from .const import (
     CONF_PERIOD_START,
     CONF_PERIODS,
     CONF_REMOVE,
-    CONF_START,
     DOMAIN,
     ENERGY_TYPE_ELECTRICITY,
     ENERGY_TYPES,
@@ -109,7 +108,6 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._name: str = ""
         self._energy_type: str = ENERGY_TYPE_ELECTRICITY
-        self._start: str | None = None
         self._periods: list[dict[str, Any]] = []
 
     async def async_step_user(
@@ -135,31 +133,21 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_details(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
         default_name = _default_name(self.hass.config.language, self._energy_type)
         if user_input is not None:
             if user_input.get(CONF_BACK):
                 return await self.async_step_user()
             raw_name = (user_input.get(CONF_NAME) or "").strip()
             self._name = raw_name or default_name
-            raw_start = user_input.get(CONF_START)
-            if raw_start:
-                parsed = dt_util.parse_datetime(str(raw_start))
-                if parsed is None:
-                    errors[CONF_START] = "invalid_datetime"
-                else:
-                    self._start = dt_util.as_utc(parsed).isoformat()
-            if not errors:
-                return await self.async_step_period()
+            return await self.async_step_period()
 
         schema = vol.Schema(
             {
                 vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
-                vol.Optional(CONF_START): selector.DateTimeSelector(),
                 vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
             }
         )
-        return self.async_show_form(step_id="details", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="details", data_schema=schema)
 
     async def async_step_period(
         self, user_input: dict[str, Any] | None = None
@@ -178,21 +166,15 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                     data={
                         CONF_NAME: self._name,
                         CONF_ENERGY_TYPE: self._energy_type,
-                        CONF_START: self._start,
                     },
                     options={
-                        CONF_START: self._start,
                         CONF_PERIODS: sorted(
                             self._periods, key=lambda p: p[CONF_PERIOD_START]
                         ),
                     },
                 )
 
-        default_start = (
-            dt_util.parse_datetime(self._start).astimezone(dt_util.get_default_time_zone()).date().isoformat()
-            if self._start
-            else dt_util.now().date().replace(day=1).isoformat()
-        )
+        default_start = dt_util.now().date().replace(day=1).isoformat()
         schema = vol.Schema(
             {
                 vol.Required(
@@ -233,9 +215,6 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         self._periods: list[dict[str, Any]] = list(
             config_entry.options.get(CONF_PERIODS, [])
         )
-        self._start: str | None = config_entry.options.get(
-            CONF_START, config_entry.data.get(CONF_START)
-        )
         self._edit_index: int | None = None
 
     async def async_step_init(
@@ -244,7 +223,7 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         options = ["add_period"]
         if self._periods:
             options.extend(["edit_period", "remove_period"])
-        options.extend(["time_range", "save"])
+        options.append("save")
         return self.async_show_menu(step_id="init", menu_options=options)
 
     async def async_step_add_period(
@@ -390,36 +369,9 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(step_id="remove_period", data_schema=schema)
 
-    async def async_step_time_range(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        if user_input is not None:
-            if user_input.get(CONF_BACK):
-                return await self.async_step_init()
-            raw_start = user_input.get(CONF_START)
-            start_dt = dt_util.parse_datetime(str(raw_start)) if raw_start else None
-            self._start = dt_util.as_utc(start_dt).isoformat() if start_dt else None
-            return await self.async_step_init()
-
-        schema_dict: dict[Any, Any] = {}
-        if self._start:
-            schema_dict[vol.Optional(CONF_START, default=self._start)] = (
-                selector.DateTimeSelector()
-            )
-        else:
-            schema_dict[vol.Optional(CONF_START)] = selector.DateTimeSelector()
-
-        schema_dict[vol.Optional(CONF_BACK, default=False)] = (
-            selector.BooleanSelector()
-        )
-        return self.async_show_form(
-            step_id="time_range", data_schema=vol.Schema(schema_dict)
-        )
-
     async def async_step_save(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         new_options = dict(self._entry.options)
-        new_options[CONF_START] = self._start
         new_options[CONF_PERIODS] = self._periods
         return self.async_create_entry(title="", data=new_options)
