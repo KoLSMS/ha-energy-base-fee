@@ -19,7 +19,7 @@
       },
       "period": {
         "title": "Grundgebühr-Zeitraum hinzufügen",
-        "description": "Monatliche Grundgebühr und Gültigkeitszeitraum angeben. Bisher erfasst: {count}.",
+        "description": "Monatliche Grundgebühr und Gültigkeitszeitraum angeben (bisher erfasst: {count}).\n\nWichtig: Nach dem Abschluss musst du den erstellten 0-Verbrauch-Energiesensor und den Grundgebühr-Kostensensor noch einmalig unter Einstellungen → Dashboards → Energy verknüpfen (du erhältst dazu auch eine Benachrichtigung mit den genauen Entitäts-IDs).",
         "data": {
           "start": "Gültig ab",
           "end": "Gültig bis (optional)",

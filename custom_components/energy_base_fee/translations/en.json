@@ -19,7 +19,7 @@
       },
       "period": {
         "title": "Add monthly base fee period",
-        "description": "Enter the monthly base fee and its validity period. Configured so far: {count}.",
+        "description": "Enter the monthly base fee and its validity period (configured so far: {count}).\n\nImportant: After setup, add the created 0-consumption energy sensor and the base fee cost sensor in Settings → Dashboards → Energy (you will also receive a notification with the exact entity IDs).",
         "data": {
           "start": "Valid from",
           "end": "Valid until (optional)",

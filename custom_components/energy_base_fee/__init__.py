@@ -255,8 +255,74 @@ async def async_setup_entry(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> b
     """Set up Energy Base Fee from a config entry."""
     entry.runtime_data = BaseFeeManager(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if not entry.data.get("setup_notified"):
+        _notify_energy_dashboard_setup(hass, entry)
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "setup_notified": True}
+        )
+
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+def _notify_energy_dashboard_setup(
+    hass: HomeAssistant, entry: BaseFeeConfigEntry
+) -> None:
+    """Show a one-time notification explaining how to add the entities to the Energy Dashboard."""
+    registry = er.async_get(hass)
+    energy_entity = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_energy"
+    )
+    cost_entity = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_cost"
+    )
+    energy_type = entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+    is_de = (hass.config.language or "").lower().startswith("de")
+
+    if is_de:
+        section_map = {
+            ENERGY_TYPE_ELECTRICITY: "Stromnetz → Verbrauch hinzufügen",
+            "gas": "Gasverbrauch → Gasquelle hinzufügen",
+            "water": "Wasserverbrauch → Wasserquelle hinzufügen",
+        }
+        section = section_map.get(energy_type, "Verbrauch hinzufügen")
+        title = f"Nächster Schritt: {entry.title} im Energy Dashboard hinzufügen"
+        message = "\n".join(
+            [
+                "Die Entitäten wurden angelegt, müssen aber noch einmalig im **Energy Dashboard** verknüpft werden, damit die Grundgebühr dort erscheint:",
+                "",
+                f"1. Öffne [Einstellungen → Dashboards → Energy](/config/energy) → **{section}**.",
+                f"2. Wähle als Verbrauchs-Entität: `{energy_entity or 'sensor.…_energie_0_verbrauch'}`",
+                "3. Wähle bei den Kosten **„Entität zur Verfolgung der Gesamtkosten verwenden“**.",
+                f"4. Wähle als Kosten-Entität: `{cost_entity or 'sensor.…_grundgebuehr_kosten'}`",
+            ]
+        )
+    else:
+        section_map = {
+            ENERGY_TYPE_ELECTRICITY: "Electricity grid → Add consumption",
+            "gas": "Gas consumption → Add gas source",
+            "water": "Water consumption → Add water source",
+        }
+        section = section_map.get(energy_type, "Add consumption")
+        title = f"Next step: Add {entry.title} to the Energy Dashboard"
+        message = "\n".join(
+            [
+                "The entities have been created, but still need to be added once in the **Energy Dashboard** so the base fee appears there:",
+                "",
+                f"1. Open [Settings → Dashboards → Energy](/config/energy) → **{section}**.",
+                f"2. Select the consumption entity: `{energy_entity or 'sensor.…_energy_0_consumption'}`",
+                "3. Under cost tracking, choose **\"Use an entity tracking the total costs\"**.",
+                f"4. Select the cost entity: `{cost_entity or 'sensor.…_base_fee_costs'}`",
+            ]
+        )
+
+    persistent_notification.async_create(
+        hass,
+        message,
+        title=title,
+        notification_id=f"{DOMAIN}_setup_{entry.entry_id}",
+    )
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> None:
