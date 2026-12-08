@@ -14,6 +14,10 @@
   Include monthly fixed base fees for <strong>electricity, gas, and water</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing (pro-rata hourly)</strong> and <strong>retroactively (backfill)</strong>.
 </p>
 
+> [!NOTE]
+> **Inspiration & Special Thanks:**  
+> Just like [Energy Cost Backfill & Fix](https://github.com/KoLSMS/ha-energy-cost-backfill), this integration was inspired by [simon42](https://www.youtube.com/@simon42). Watching his Home Assistant videos over the years sparked the motivation to build clean, UI-based solutions for the Energy Dashboard — first for historic kWh/m³ costs, and now for monthly fixed base fees as well. Thank you for all the incredible Home Assistant content!
+
 ## Why?
 
 Home Assistant's Energy Dashboard calculates energy costs solely from consumption (`kWh` or `m³`) multiplied by a unit price. Monthly fixed base fees (standing charges / meter rental fees) are not supported natively — which means your total energy costs in the Energy Dashboard are always lower than your actual utility bill.
