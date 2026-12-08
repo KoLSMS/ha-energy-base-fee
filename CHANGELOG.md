@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.11] - 2026-12-08
+
+### Changed
+- Removed the **Cutoff** setting and `Backfill cutoff` diagnostic sensor to simplify configuration: historic recalculation and **Write costs** now always calculate from the configured start (or earliest fee period) right up to the current hour.
+
 ## [1.0.10] - 2026-12-08
 
 ### Fixed

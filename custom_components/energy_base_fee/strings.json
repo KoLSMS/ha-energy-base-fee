@@ -47,7 +47,7 @@
           "add_period": "Add fee period",
           "edit_period": "Edit fee period",
           "remove_period": "Remove fee period",
-          "time_range": "Backfill start & cutoff"
+          "time_range": "Backfill start"
         }
       },
       "add_period": {
@@ -89,11 +89,10 @@
         }
       },
       "time_range": {
-        "title": "Backfill time range",
-        "description": "Leave cutoff empty to automatically use the first existing statistic (or current hour).",
+        "title": "Backfill start",
+        "description": "Leave empty to automatically start from the earliest configured fee period. Calculations always run up to the current hour.",
         "data": {
           "start": "Backfill start",
-          "cutoff": "Cutoff (optional)",
           "back": "Back without saving"
         }
       }
@@ -101,8 +100,7 @@
     "error": {
       "invalid_fee": "Monthly base fee must not be negative.",
       "end_before_start": "End date must not be before start date.",
-      "overlapping_periods": "This period overlaps with an existing fee period.",
-      "start_after_cutoff": "Start date must be before the cutoff."
+      "overlapping_periods": "This period overlaps with an existing fee period."
     }
   },
   "selector": {
@@ -138,9 +136,6 @@
       },
       "recalculation_start": {
         "name": "Backfill start"
-      },
-      "recalculation_end": {
-        "name": "Backfill cutoff"
       },
       "fee_periods": {
         "name": "Fee periods"

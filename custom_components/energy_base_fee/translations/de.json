@@ -47,7 +47,7 @@
           "add_period": "Tarifzeitraum hinzufügen",
           "edit_period": "Tarifzeitraum bearbeiten",
           "remove_period": "Tarifzeitraum entfernen",
-          "time_range": "Start & Stichtag anpassen"
+          "time_range": "Start der Nachberechnung"
         }
       },
       "add_period": {
@@ -89,11 +89,10 @@
         }
       },
       "time_range": {
-        "title": "Zeitraum für Nachberechnung",
-        "description": "Stichtag leer lassen, um automatisch die erste vorhandene Statistik (oder aktuelle Stunde) zu verwenden.",
+        "title": "Start der Nachberechnung",
+        "description": "Leer lassen, um automatisch ab dem frühesten Tarifzeitraum nachzuberechnen. Es wird immer bis zur aktuellen Stunde berechnet.",
         "data": {
           "start": "Start der Nachberechnung",
-          "cutoff": "Stichtag (optional)",
           "back": "Zurück ohne Speichern"
         }
       }
@@ -101,8 +100,7 @@
     "error": {
       "invalid_fee": "Die monatliche Grundgebühr darf nicht negativ sein.",
       "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
-      "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum.",
-      "start_after_cutoff": "Das Startdatum muss vor dem Stichtag liegen."
+      "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum."
     }
   },
   "selector": {
@@ -138,9 +136,6 @@
       },
       "recalculation_start": {
         "name": "Start der Nachberechnung"
-      },
-      "recalculation_end": {
-        "name": "Stichtag der Nachberechnung"
       },
       "fee_periods": {
         "name": "Tarifzeiträume"

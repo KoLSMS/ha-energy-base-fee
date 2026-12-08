@@ -196,16 +196,6 @@ async def _async_sums(
     return result
 
 
-async def async_detect_first_statistic(
-    hass: HomeAssistant, statistic_id: str
-) -> datetime | None:
-    """Return the UTC timestamp of the first existing hourly statistic, if any."""
-    rows = await _async_sums(
-        hass, statistic_id, EPOCH, dt_util.utcnow() + timedelta(hours=1)
-    )
-    return rows[0][0] if rows else None
-
-
 async def async_backfill_base_fee(
     hass: HomeAssistant,
     *,

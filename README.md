@@ -43,8 +43,8 @@ Home Assistant's Energy Dashboard calculates energy costs solely from consumptio
 
 1. Creates a virtual energy/gas/water sensor that stays at `0.0` (`kWh` or `m³`) and a cumulative monetary cost sensor (`EUR`, `USD`, …).
 2. Every hour at `:00:05`, the cost sensor adds the exact pro-rata share of the currently active monthly base fee.
-3. When backfilling historic periods, it computes the hourly running total from your configured **Start** up to the **Cutoff** (auto-detected or manually set) and imports the statistics into the recorder database.
-4. Any existing rows from the cutoff onwards are shifted by the difference so the Energy Dashboard shows no jump or spike.
+3. When backfilling historic periods, it computes the hourly running total from your configured **Start** (or the earliest fee period) up to the current full hour and imports the statistics into the recorder database.
+4. The live cost sensor is automatically synced to that exact total so ongoing hourly updates continue seamlessly.
 
 ## Installation
 

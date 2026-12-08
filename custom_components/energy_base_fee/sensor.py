@@ -61,7 +61,6 @@ async def async_setup_entry(
             BaseFeeCurrentMonthlySensor(hass, entry),
             BaseFeeResultSensor(hass, entry),
             BaseFeeStartSensor(hass, entry),
-            BaseFeeEndSensor(hass, entry),
             BaseFeePeriodsSensor(hass, entry),
         ]
     )
@@ -321,60 +320,6 @@ class BaseFeeStartSensor(SensorEntity):
             "configured_start": start.isoformat() if start else None,
             "effective_start": effective.isoformat() if effective else None,
             "automatic": start is None,
-        }
-
-
-class BaseFeeEndSensor(SensorEntity):
-    """Diagnostic sensor showing the configured or last-used backfill cutoff."""
-
-    _attr_has_entity_name = True
-    _attr_translation_key = "recalculation_end"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:calendar-end"
-
-    def __init__(self, hass: HomeAssistant, entry: BaseFeeConfigEntry) -> None:
-        self._hass = hass
-        self._entry = entry
-        self._manager: BaseFeeManager = entry.runtime_data
-        self._attr_unique_id = f"{entry.entry_id}_recalculation_end"
-        self._attr_device_info = device_info(entry)
-
-    async def async_added_to_hass(self) -> None:
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                signal_result_updated(self._entry.entry_id),
-                self._handle_update,
-            )
-        )
-
-    @callback
-    def _handle_update(self) -> None:
-        self.async_write_ha_state()
-
-    @property
-    def native_value(self) -> str:
-        is_de = (self._hass.config.language or "").lower().startswith("de")
-        cutoff = self._manager.cutoff
-        if cutoff is not None:
-            return dt_util.as_local(cutoff).strftime("%d.%m.%Y %H:%M")
-        if (result := self._manager.last_result) is not None:
-            suffix = "automatisch" if is_de else "auto"
-            return f"{dt_util.as_local(result.cutoff).strftime('%d.%m.%Y %H:%M')} ({suffix})"
-        return "Automatisch" if is_de else "Automatic"
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        cutoff = self._manager.cutoff
-        last_cutoff = (
-            self._manager.last_result.cutoff
-            if self._manager.last_result is not None
-            else None
-        )
-        return {
-            "configured_cutoff": cutoff.isoformat() if cutoff else None,
-            "last_cutoff": last_cutoff.isoformat() if last_cutoff else None,
-            "automatic": cutoff is None,
         }
 
 

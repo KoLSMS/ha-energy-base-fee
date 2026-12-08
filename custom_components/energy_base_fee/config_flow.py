@@ -20,7 +20,6 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ADD_ANOTHER,
     CONF_BACK,
-    CONF_CUTOFF,
     CONF_EDIT,
     CONF_ENERGY_TYPE,
     CONF_NAME,
@@ -391,31 +390,21 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
     async def async_step_time_range(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
         if user_input is not None:
             if user_input.get(CONF_BACK):
                 return await self.async_step_init()
             new_options = dict(self._entry.options)
             raw_start = user_input.get(CONF_START)
-            raw_cutoff = user_input.get(CONF_CUTOFF)
             start_dt = dt_util.parse_datetime(str(raw_start)) if raw_start else None
-            cutoff_dt = dt_util.parse_datetime(str(raw_cutoff)) if raw_cutoff else None
-            if start_dt and cutoff_dt and start_dt >= cutoff_dt:
-                errors["base"] = "start_after_cutoff"
-            else:
-                new_options[CONF_START] = (
-                    dt_util.as_utc(start_dt).isoformat() if start_dt else None
-                )
-                new_options[CONF_CUTOFF] = (
-                    dt_util.as_utc(cutoff_dt).isoformat() if cutoff_dt else None
-                )
-                new_options[CONF_PERIODS] = self._periods
-                return self.async_create_entry(title="", data=new_options)
+            new_options[CONF_START] = (
+                dt_util.as_utc(start_dt).isoformat() if start_dt else None
+            )
+            new_options[CONF_PERIODS] = self._periods
+            return self.async_create_entry(title="", data=new_options)
 
         current_start = self._entry.options.get(
             CONF_START, self._entry.data.get(CONF_START)
         )
-        current_cutoff = self._entry.options.get(CONF_CUTOFF)
 
         schema_dict: dict[Any, Any] = {}
         if current_start:
@@ -425,18 +414,11 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         else:
             schema_dict[vol.Optional(CONF_START)] = selector.DateTimeSelector()
 
-        if current_cutoff:
-            schema_dict[vol.Optional(CONF_CUTOFF, default=current_cutoff)] = (
-                selector.DateTimeSelector()
-            )
-        else:
-            schema_dict[vol.Optional(CONF_CUTOFF)] = selector.DateTimeSelector()
-
         schema_dict[vol.Optional(CONF_BACK, default=False)] = (
             selector.BooleanSelector()
         )
         return self.async_show_form(
-            step_id="time_range", data_schema=vol.Schema(schema_dict), errors=errors
+            step_id="time_range", data_schema=vol.Schema(schema_dict)
         )
 
     def _save_options(self) -> ConfigFlowResult:

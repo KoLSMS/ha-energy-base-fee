@@ -7,7 +7,6 @@ DOMAIN = "energy_base_fee"
 CONF_NAME = "name"
 CONF_ENERGY_TYPE = "energy_type"
 CONF_START = "start"
-CONF_CUTOFF = "cutoff"
 CONF_PERIODS = "periods"
 
 CONF_PERIOD_START = "start"

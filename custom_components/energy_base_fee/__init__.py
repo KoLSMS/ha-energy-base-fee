@@ -26,7 +26,6 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_DRY_RUN,
-    CONF_CUTOFF,
     CONF_ENERGY_TYPE,
     CONF_NAME,
     CONF_PERIODS,
@@ -41,7 +40,6 @@ from .fee_calculator import (
     BaseFeeResult,
     FeePeriod,
     async_backfill_base_fee,
-    async_detect_first_statistic,
     floor_to_hour,
 )
 
@@ -83,11 +81,6 @@ class BaseFeeManager:
         return dt_util.parse_datetime(value) if value else None
 
     @property
-    def cutoff(self) -> datetime | None:
-        value = self.entry.options.get(CONF_CUTOFF, self.entry.data.get(CONF_CUTOFF))
-        return dt_util.parse_datetime(value) if value else None
-
-    @property
     def periods(self) -> list[FeePeriod]:
         return [FeePeriod.from_dict(p) for p in self.entry.options.get(CONF_PERIODS, [])]
 
@@ -125,18 +118,14 @@ class BaseFeeManager:
             raise ServiceValidationError("A base fee calculation is already running")
 
         cost_entity_id = self.resolve_cost_entity_id()
-        cutoff = self.cutoff
-        if cutoff is None:
-            cutoff = await async_detect_first_statistic(self.hass, cost_entity_id)
-            if cutoff is None:
-                cutoff = floor_to_hour(dt_util.utcnow())
+        end_hour = floor_to_hour(dt_util.utcnow())
 
         async with self._lock:
             result = await async_backfill_base_fee(
                 self.hass,
                 cost_statistic=cost_entity_id,
                 start=start,
-                cutoff=cutoff,
+                cutoff=end_hour,
                 periods=self.periods,
                 dry_run=dry_run,
             )
@@ -167,14 +156,14 @@ class BaseFeeManager:
                     f"**Kosten-Entität:** `{result.cost_statistic}`",
                     f"**Zeitraum:** {start_str} bis {cutoff_str} ({result.hours} Stunden)",
                     f"**Berechnete Grundgebühr:** **{result.cost:.2f} {unit}**",
-                    f"**Anpassung ab Stichtag:** {result.adjustment:+.2f} {unit}",
+                    f"**Differenz zum bisherigen Stand:** {result.adjustment:+.2f} {unit}",
                 ]
                 if is_de
                 else [
                     f"**Cost entity:** `{result.cost_statistic}`",
                     f"**Range:** {start_str} to {cutoff_str} ({result.hours} hours)",
                     f"**Calculated base fee:** **{result.cost:.2f} {unit}**",
-                    f"**Adjustment from cutoff:** {result.adjustment:+.2f} {unit}",
+                    f"**Difference to previous total:** {result.adjustment:+.2f} {unit}",
                 ]
             )
             if result.hours_without_fee:
