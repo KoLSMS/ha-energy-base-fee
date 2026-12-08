@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to **Energy Base Fee** are documented in this file.
+
+## [1.0.3] - 2026-12-08
+
+### Added
+- Clear Energy Dashboard setup reminder in the final config flow step (`period`).
+- One-time persistent notification after setup showing the exact created entity IDs and a direct link to Energy Dashboard settings.
+
+## [1.0.2] - 2026-12-08
+
+### Fixed
+- Wrapped `get_metadata(..., statistic_ids=...)` in `functools.partial` because `Recorder.async_add_executor_job` does not accept keyword arguments.
+
+## [1.0.1] - 2026-12-08
+
+### Changed
+- Split the setup flow into two steps: energy type selection first, followed by a pre-filled name & backfill start date step.
+- Auto-filled default name based on the selected energy type (Electricity, Gas, Water) and Home Assistant language.
+
+### Added
+- "Back to previous step" toggle switch in the setup flow steps.
+
+## [1.0.0] - 2026-12-08
+
+### Added
+- Initial release of **Energy Base Fee** for Home Assistant.
+- Virtual 0-consumption energy/gas/water sensor and cumulative monetary base fee cost sensor for the Energy Dashboard.
+- Pro-rata hourly base fee booking (DST-aware) with automatic catch-up after restarts.
+- Multiple date-range fee periods via UI config and options flow.
+- Dry-run preview (`Calculate preview`) and retroactive backfill (`Write costs`) into Home Assistant recorder statistics, plus `energy_base_fee.run` service.
+- English and German UI translations.
