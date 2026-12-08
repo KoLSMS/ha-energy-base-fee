@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
-from functools import lru_cache
+from functools import lru_cache, partial
 import logging
 from typing import Any
 
@@ -156,7 +156,7 @@ async def _async_get_or_build_metadata(
     """Return existing recorder metadata or build fresh metadata for the statistic."""
     instance = get_instance(hass)
     meta_map = await instance.async_add_executor_job(
-        get_metadata, hass, statistic_ids={statistic_id}
+        partial(get_metadata, hass, statistic_ids={statistic_id})
     )
     if statistic_id in meta_map:
         return meta_map[statistic_id][1]
