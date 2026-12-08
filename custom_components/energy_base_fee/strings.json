@@ -13,7 +13,8 @@
         "description": "Adjust the pre-filled name if needed and optionally set a start date for historic backfilling.",
         "data": {
           "name": "Name",
-          "start": "Start date for historic backfill (optional)"
+          "start": "Start date for historic backfill (optional)",
+          "back": "Back to previous step"
         }
       },
       "period": {
@@ -23,7 +24,8 @@
           "start": "Valid from",
           "end": "Valid until (optional)",
           "monthly_fee": "Monthly base fee",
-          "add_another": "Add another fee period"
+          "add_another": "Add another fee period",
+          "back": "Back to previous step"
         }
       }
     },

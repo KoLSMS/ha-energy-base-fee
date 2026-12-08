@@ -13,7 +13,8 @@
         "description": "Passe den vorausgefüllten Namen bei Bedarf an und lege optional ein Startdatum für die Rückberechnung fest.",
         "data": {
           "name": "Name",
-          "start": "Startdatum für Rückberechnung (optional)"
+          "start": "Startdatum für Rückberechnung (optional)",
+          "back": "Zurück zum vorherigen Schritt"
         }
       },
       "period": {
@@ -23,7 +24,8 @@
           "start": "Gültig ab",
           "end": "Gültig bis (optional)",
           "monthly_fee": "Monatliche Grundgebühr",
-          "add_another": "Weiteren Tarifzeitraum hinzufügen"
+          "add_another": "Weiteren Tarifzeitraum hinzufügen",
+          "back": "Zurück zum vorherigen Schritt"
         }
       }
     },

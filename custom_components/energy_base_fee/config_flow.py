@@ -136,6 +136,8 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         default_name = _default_name(self.hass.config.language, self._energy_type)
         if user_input is not None:
+            if user_input.get(CONF_BACK):
+                return await self.async_step_user()
             raw_name = (user_input.get(CONF_NAME) or "").strip()
             self._name = raw_name or default_name
             raw_start = user_input.get(CONF_START)
@@ -157,6 +159,7 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Optional(
                     CONF_START, default=default_start.isoformat()
                 ): selector.DateTimeSelector(),
+                vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="details", data_schema=schema, errors=errors)
@@ -166,6 +169,8 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            if user_input.get(CONF_BACK):
+                return await self.async_step_details()
             period_dict, errors = _validate_period(user_input, self._periods)
             if period_dict is not None:
                 self._periods.append(period_dict)
@@ -207,6 +212,7 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 ),
                 vol.Optional(CONF_ADD_ANOTHER, default=False): selector.BooleanSelector(),
+                vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
             }
         )
         return self.async_show_form(
