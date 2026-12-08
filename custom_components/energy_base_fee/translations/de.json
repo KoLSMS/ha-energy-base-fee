@@ -5,7 +5,7 @@
         "title": "Energie-Grundgebühr einrichten",
         "description": "Erstellt eine virtuelle 0-Verbrauch-Energiequelle und einen kumulativen Grundgebühr-Kostensensor für das Energy Dashboard.",
         "data": {
-          "name": "Name",
+          "name": "Name (optional)",
           "energy_type": "Energieart",
           "start": "Startdatum für Rückberechnung (optional)"
         }

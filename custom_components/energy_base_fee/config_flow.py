@@ -84,6 +84,21 @@ def _format_period_label(period: dict[str, Any], currency: str) -> str:
     return f"{start} – {end}: {fee:.2f} {currency}/month"
 
 
+_DEFAULT_NAMES: dict[str, tuple[str, str]] = {
+    ENERGY_TYPE_ELECTRICITY: ("Electricity Base Fee", "Strom Grundgebühr"),
+    "gas": ("Gas Base Fee", "Gas Grundgebühr"),
+    "water": ("Water Base Fee", "Wasser Grundgebühr"),
+}
+
+
+def _default_name(hass_lang: str | None, energy_type: str) -> str:
+    is_de = (hass_lang or "").lower().startswith("de")
+    en_name, de_name = _DEFAULT_NAMES.get(
+        energy_type, ("Energy Base Fee", "Energie-Grundgebühr")
+    )
+    return de_name if is_de else en_name
+
+
 class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Energy Base Fee."""
 
@@ -100,8 +115,11 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            self._name = user_input[CONF_NAME].strip()
             self._energy_type = user_input[CONF_ENERGY_TYPE]
+            raw_name = (user_input.get(CONF_NAME) or "").strip()
+            self._name = raw_name or _default_name(
+                self.hass.config.language, self._energy_type
+            )
             raw_start = user_input.get(CONF_START)
             if raw_start:
                 parsed = dt_util.parse_datetime(str(raw_start))
@@ -117,10 +135,8 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         schema = vol.Schema(
             {
-                vol.Required(CONF_NAME, default="Electricity Base Fee"): selector.TextSelector(),
-                vol.Required(
-                    CONF_ENERGY_TYPE, default=ENERGY_TYPE_ELECTRICITY
-                ): selector.SelectSelector(
+                vol.Optional(CONF_NAME): selector.TextSelector(),
+                vol.Required(CONF_ENERGY_TYPE): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=ENERGY_TYPES,
                         translation_key="energy_type",

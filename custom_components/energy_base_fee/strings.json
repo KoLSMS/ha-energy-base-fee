@@ -5,7 +5,7 @@
         "title": "Set up Energy Base Fee",
         "description": "Create a virtual 0-consumption energy source and a cumulative base fee cost sensor for the Energy Dashboard.",
         "data": {
-          "name": "Name",
+          "name": "Name (optional)",
           "energy_type": "Energy type",
           "start": "Start date for historic backfill (optional)"
         }
