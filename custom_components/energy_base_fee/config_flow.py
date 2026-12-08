@@ -150,15 +150,10 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 return await self.async_step_period()
 
-        default_start = dt_util.now().replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
-        )
         schema = vol.Schema(
             {
                 vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
-                vol.Optional(
-                    CONF_START, default=default_start.isoformat()
-                ): selector.DateTimeSelector(),
+                vol.Optional(CONF_START): selector.DateTimeSelector(),
                 vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
             }
         )

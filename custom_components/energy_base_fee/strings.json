@@ -10,7 +10,7 @@
       },
       "details": {
         "title": "Name & backfill start",
-        "description": "Adjust the pre-filled name if needed and optionally set a start date for historic backfilling.",
+        "description": "Adjust the pre-filled name if needed. Leave the start date empty to automatically backfill from the earliest configured fee period.",
         "data": {
           "name": "Name",
           "start": "Start date for historic backfill (optional)",

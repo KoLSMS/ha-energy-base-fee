@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 import logging
 
 import voluptuous as vol
@@ -115,13 +115,11 @@ class BaseFeeManager:
                 else "No fee periods configured – please add at least one period under "
                 "Configure → Add fee period."
             )
-        if self.start is None:
-            raise ServiceValidationError(
-                "Kein Startdatum für die Nachberechnung konfiguriert – bitte unter "
-                "„Konfigurieren → Zeitraum“ ein Startdatum festlegen."
-                if is_de
-                else "No backfill start date configured – please set a start date under "
-                "Configure → Time range."
+        start = self.start
+        if start is None:
+            earliest_day = min(p.start for p in self.periods)
+            start = datetime.combine(
+                earliest_day, time.min, tzinfo=dt_util.get_default_time_zone()
             )
         if self._lock.locked():
             raise ServiceValidationError("A base fee calculation is already running")
@@ -137,7 +135,7 @@ class BaseFeeManager:
             result = await async_backfill_base_fee(
                 self.hass,
                 cost_statistic=cost_entity_id,
-                start=self.start,
+                start=start,
                 cutoff=cutoff,
                 periods=self.periods,
                 dry_run=dry_run,

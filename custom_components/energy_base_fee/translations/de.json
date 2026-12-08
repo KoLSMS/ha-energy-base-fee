@@ -10,7 +10,7 @@
       },
       "details": {
         "title": "Name & Startdatum",
-        "description": "Passe den vorausgefüllten Namen bei Bedarf an und lege optional ein Startdatum für die Rückberechnung fest.",
+        "description": "Passe den vorausgefüllten Namen bei Bedarf an. Lasse das Startdatum leer, um automatisch ab dem frühesten Tarifzeitraum nachzuberechnen.",
         "data": {
           "name": "Name",
           "start": "Startdatum für Rückberechnung (optional)",

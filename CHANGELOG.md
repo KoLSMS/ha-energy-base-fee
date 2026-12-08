@@ -2,6 +2,12 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.4] - 2026-12-08
+
+### Fixed
+- Do not pre-fill the optional backfill start date with the 1st of the current month during setup (which caused historic calculations to only cover the current month if unchanged).
+- When the backfill start date is left empty, automatically start from the earliest configured fee period.
+
 ## [1.0.3] - 2026-12-08
 
 ### Added
