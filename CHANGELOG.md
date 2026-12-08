@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.9] - 2026-12-08
+
+### Fixed
+- Removed misplaced `data_description.end` from the `details` config flow step in translation files so Hassfest validation passes cleanly.
+
 ## [1.0.8] - 2026-12-08
 
 ### Changed

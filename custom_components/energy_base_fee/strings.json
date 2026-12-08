@@ -15,9 +15,6 @@
           "name": "Name",
           "start": "Start date for historic backfill (optional)",
           "back": "Back to previous step"
-        },
-        "data_description": {
-          "end": "Leave empty if this tariff has no end date (ongoing)."
         }
       },
       "period": {

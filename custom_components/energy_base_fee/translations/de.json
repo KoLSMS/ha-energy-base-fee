@@ -15,9 +15,6 @@
           "name": "Name",
           "start": "Startdatum für Rückberechnung (optional)",
           "back": "Zurück zum vorherigen Schritt"
-        },
-        "data_description": {
-          "end": "Leer lassen, wenn der Tarif ohne Enddatum fortlaufend gilt."
         }
       },
       "period": {
