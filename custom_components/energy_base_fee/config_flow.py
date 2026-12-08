@@ -73,15 +73,18 @@ def _validate_period(
     }, errors
 
 
-def _format_period_label(period: dict[str, Any], currency: str) -> str:
+def _format_period_label(
+    period: dict[str, Any], currency: str, is_de: bool
+) -> str:
     start = date.fromisoformat(period[CONF_PERIOD_START]).strftime("%d.%m.%Y")
     fee = float(period[CONF_PERIOD_FEE])
     end = (
         date.fromisoformat(period[CONF_PERIOD_END]).strftime("%d.%m.%Y")
         if period.get(CONF_PERIOD_END)
-        else "ongoing"
+        else ("fortlaufend" if is_de else "ongoing")
     )
-    return f"{start} – {end}: {fee:.2f} {currency}/month"
+    unit_suffix = "Monat" if is_de else "month"
+    return f"{start} – {end}: {fee:.2f} {currency}/{unit_suffix}"
 
 
 _DEFAULT_NAMES: dict[str, tuple[str, str]] = {
@@ -287,9 +290,10 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
             return await self.async_step_edit_period_detail()
 
         currency = self.hass.config.currency
+        is_de = (self.hass.config.language or "").lower().startswith("de")
         choices = [
             selector.SelectOptionDict(
-                value=str(idx), label=_format_period_label(p, currency)
+                value=str(idx), label=_format_period_label(p, currency, is_de)
             )
             for idx, p in enumerate(self._periods)
         ]
@@ -365,9 +369,10 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
             return self._save_options()
 
         currency = self.hass.config.currency
+        is_de = (self.hass.config.language or "").lower().startswith("de")
         choices = [
             selector.SelectOptionDict(
-                value=str(idx), label=_format_period_label(p, currency)
+                value=str(idx), label=_format_period_label(p, currency, is_de)
             )
             for idx, p in enumerate(self._periods)
         ]

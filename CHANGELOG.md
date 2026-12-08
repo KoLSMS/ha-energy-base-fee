@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.10] - 2026-12-08
+
+### Fixed
+- Localized the period dropdown labels in **Edit fee period** and **Remove fee period** (`fortlaufend` / `Monat` in German, `ongoing` / `month` in English).
+
 ## [1.0.9] - 2026-12-08
 
 ### Fixed
