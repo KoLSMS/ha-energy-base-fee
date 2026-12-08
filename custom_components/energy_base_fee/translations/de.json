@@ -2,11 +2,17 @@
   "config": {
     "step": {
       "user": {
-        "title": "Energie-Grundgebühr einrichten",
-        "description": "Erstellt eine virtuelle 0-Verbrauch-Energiequelle und einen kumulativen Grundgebühr-Kostensensor für das Energy Dashboard.",
+        "title": "Energieart auswählen",
+        "description": "Wähle die Energieart aus, für die du die monatliche Grundgebühr erfassen möchtest.",
         "data": {
-          "name": "Name (optional)",
-          "energy_type": "Energieart",
+          "energy_type": "Energieart"
+        }
+      },
+      "details": {
+        "title": "Name & Startdatum",
+        "description": "Passe den vorausgefüllten Namen bei Bedarf an und lege optional ein Startdatum für die Rückberechnung fest.",
+        "data": {
+          "name": "Name",
           "start": "Startdatum für Rückberechnung (optional)"
         }
       },

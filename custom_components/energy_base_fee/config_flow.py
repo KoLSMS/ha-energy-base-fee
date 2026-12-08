@@ -113,13 +113,31 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
         if user_input is not None:
             self._energy_type = user_input[CONF_ENERGY_TYPE]
+            return await self.async_step_details()
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_ENERGY_TYPE): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=ENERGY_TYPES,
+                        translation_key="energy_type",
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema)
+
+    async def async_step_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        default_name = _default_name(self.hass.config.language, self._energy_type)
+        if user_input is not None:
             raw_name = (user_input.get(CONF_NAME) or "").strip()
-            self._name = raw_name or _default_name(
-                self.hass.config.language, self._energy_type
-            )
+            self._name = raw_name or default_name
             raw_start = user_input.get(CONF_START)
             if raw_start:
                 parsed = dt_util.parse_datetime(str(raw_start))
@@ -135,20 +153,13 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         schema = vol.Schema(
             {
-                vol.Optional(CONF_NAME): selector.TextSelector(),
-                vol.Required(CONF_ENERGY_TYPE): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=ENERGY_TYPES,
-                        translation_key="energy_type",
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                ),
+                vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
                 vol.Optional(
                     CONF_START, default=default_start.isoformat()
                 ): selector.DateTimeSelector(),
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="details", data_schema=schema, errors=errors)
 
     async def async_step_period(
         self, user_input: dict[str, Any] | None = None

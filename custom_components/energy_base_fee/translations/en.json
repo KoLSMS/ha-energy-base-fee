@@ -2,11 +2,17 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up Energy Base Fee",
-        "description": "Create a virtual 0-consumption energy source and a cumulative base fee cost sensor for the Energy Dashboard.",
+        "title": "Select energy type",
+        "description": "Choose the energy type for which you want to track the monthly base fee.",
         "data": {
-          "name": "Name (optional)",
-          "energy_type": "Energy type",
+          "energy_type": "Energy type"
+        }
+      },
+      "details": {
+        "title": "Name & backfill start",
+        "description": "Adjust the pre-filled name if needed and optionally set a start date for historic backfilling.",
+        "data": {
+          "name": "Name",
           "start": "Start date for historic backfill (optional)"
         }
       },
