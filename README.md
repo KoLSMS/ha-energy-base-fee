@@ -32,7 +32,7 @@ Home Assistant's Energy Dashboard calculates energy costs solely from consumptio
 - **Ongoing pro-rata calculation:** Every hour, the cost sensor automatically adds `monthly_fee / hours_in_month` (DST-aware for exact monthly totals) and catches up any missed hours after a restart.
 - **Supports electricity, gas, and water:** Choose `electricity` (`kWh`), `gas` (`m³`), or `water` (`m³`) during setup.
 - **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) without overlapping gaps.
-- **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database — with seamless continuity for later rows.
+- **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database up to the current hour — keeping your live cost sensor in sync.
 - **English & German UI:** Automatically uses German when Home Assistant is set to German, and English for all other languages.
 
 > [!IMPORTANT]
@@ -65,9 +65,9 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 
 *Settings → Devices & services → Add integration → Energy Base Fee*
 
-1. **Name & Energy type:** Give the entry a clear name (e.g. `Electricity Base Fee`) and choose `Electricity (kWh)`, `Gas (m³)`, or `Water (m³)`.
-2. **Start date (optional):** Set a start date if you want to backfill past months.
-3. **Fee periods:** Enter the monthly base fee with "valid from" and an optional "valid until". You can add, edit, or remove periods anytime via **Configure**.
+1. **Energy type:** Choose `Electricity (kWh)`, `Gas (m³)`, or `Water (m³)`.
+2. **Name & Start date:** Adjust the pre-filled name if needed and optionally set a backfill start date (leave empty to automatically start from your earliest configured fee period).
+3. **Fee periods:** Enter the monthly base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
 4. **Add to Energy Dashboard:**
    - Go to *Settings → Dashboards → Energy*.
    - Under *Electricity grid* / *Gas consumption* / *Water consumption*, click *Add consumption*.
@@ -84,6 +84,8 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 | `button.…_calculate_preview` | Dry-run preview of historic base fee costs (writes nothing). |
 | `button.…_write_costs` | Writes historic base fee statistics to the recorder database. |
 | `sensor.…_calculated_historic_costs` | Result of the last preview/write run, with details as attributes. |
+| `sensor.…_backfill_start` | Diagnostic sensor showing the effective backfill start date. |
+| `sensor.…_fee_periods` | Diagnostic sensor listing all configured monthly fee periods. |
 
 There is also the action `energy_base_fee.run` (with `dry_run: true/false` and response data).
 
