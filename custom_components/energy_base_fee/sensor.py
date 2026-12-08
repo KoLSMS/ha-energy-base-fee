@@ -408,10 +408,9 @@ class BaseFeePeriodsSensor(SensorEntity):
             fee = float(p[CONF_PERIOD_FEE])
             if p.get(CONF_PERIOD_END):
                 end = date.fromisoformat(p[CONF_PERIOD_END]).strftime("%d.%m.%Y")
-                range_label = f"{start}–{end}"
             else:
-                range_label = f"ab {start}" if is_de else f"from {start}"
-            parts.append(f"{range_label}: {fee:.2f} {currency}")
+                end = "fortlaufend" if is_de else "ongoing"
+            parts.append(f"{start} – {end}: {fee:.2f} {currency}")
         return _truncate_state(" | ".join(parts))
 
     @property

@@ -76,10 +76,12 @@ def _validate_period(
 def _format_period_label(period: dict[str, Any], currency: str) -> str:
     start = date.fromisoformat(period[CONF_PERIOD_START]).strftime("%d.%m.%Y")
     fee = float(period[CONF_PERIOD_FEE])
-    if period.get(CONF_PERIOD_END):
-        end = date.fromisoformat(period[CONF_PERIOD_END]).strftime("%d.%m.%Y")
-        return f"{start} – {end}: {fee:.2f} {currency}/month"
-    return f"from {start}: {fee:.2f} {currency}/month"
+    end = (
+        date.fromisoformat(period[CONF_PERIOD_END]).strftime("%d.%m.%Y")
+        if period.get(CONF_PERIOD_END)
+        else "ongoing"
+    )
+    return f"{start} – {end}: {fee:.2f} {currency}/month"
 
 
 _DEFAULT_NAMES: dict[str, tuple[str, str]] = {

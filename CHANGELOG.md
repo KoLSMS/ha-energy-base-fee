@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.0.8] - 2026-12-08
+
+### Changed
+- Display open-ended fee periods as `<start> – fortlaufend` (German) / `<start> – ongoing` (English) for maximum clarity.
+
 ## [1.0.7] - 2026-12-08
 
 ### Added
