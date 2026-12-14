@@ -3,36 +3,47 @@
     "step": {
       "user": {
         "title": "Select energy type",
-        "description": "Choose the energy type for which you want to track the monthly base fee.",
+        "description": "Choose the energy type for which you want to track the fixed base fee.",
         "data": {
           "energy_type": "Energy type"
         }
       },
       "details": {
-        "title": "Name",
-        "description": "Adjust the pre-filled name if needed.",
+        "title": "Name & booking mode",
+        "description": "Adjust the pre-filled name if needed and choose how fixed fees should be booked.",
         "data": {
           "name": "Name",
+          "booking_mode": "Booking mode",
           "back": "Back to previous step"
         }
       },
       "period": {
-        "title": "Add monthly base fee period",
-        "description": "Enter the monthly base fee and its validity period (configured so far: {count}).\n\nImportant: After setup, add the created 0-consumption energy sensor and the base fee cost sensor in Settings → Dashboards → Energy (you will also receive a notification with the exact entity IDs).",
+        "title": "Add base fee period",
+        "description": "Enter the fixed fee, billing cycle, and validity period (configured so far: {count}).\n\nImportant: After setup, add the created 0-consumption energy sensor and the base fee cost sensor in Settings → Dashboards → Energy (you will also receive a notification with the exact entity IDs).",
         "data": {
           "start": "Valid from",
           "end": "Valid until (optional)",
-          "monthly_fee": "Monthly base fee",
+          "billing_cycle": "Billing cycle",
+          "monthly_fee": "Base fee",
           "add_another": "Add another fee period",
           "back": "Back to previous step"
         },
         "data_description": {
           "end": "Leave empty if this tariff has no end date (ongoing)."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Energy Base Fee",
+        "description": "Update the name, energy type, or booking mode for this entry.",
+        "data": {
+          "name": "Name",
+          "energy_type": "Energy type",
+          "booking_mode": "Booking mode"
+        }
       }
     },
     "error": {
-      "invalid_fee": "Monthly base fee must not be negative.",
+      "invalid_fee": "Base fee must not be negative.",
       "end_before_start": "End date must not be before start date.",
       "overlapping_periods": "This period overlaps with an existing fee period."
     }
@@ -45,6 +56,7 @@
           "add_period": "Add fee period",
           "edit_period": "Edit fee period",
           "remove_period": "Remove fee period",
+          "booking_mode": "Booking mode",
           "save": "Save & close"
         }
       },
@@ -53,7 +65,8 @@
         "data": {
           "start": "Valid from",
           "end": "Valid until (optional)",
-          "monthly_fee": "Monthly base fee",
+          "billing_cycle": "Billing cycle",
+          "monthly_fee": "Base fee",
           "back": "Back without saving"
         },
         "data_description": {
@@ -72,7 +85,8 @@
         "data": {
           "start": "Valid from",
           "end": "Valid until (optional)",
-          "monthly_fee": "Monthly base fee",
+          "billing_cycle": "Billing cycle",
+          "monthly_fee": "Base fee",
           "back": "Back without saving"
         },
         "data_description": {
@@ -85,10 +99,18 @@
           "remove": "Fee period to remove",
           "back": "Back without removing"
         }
+      },
+      "booking_mode": {
+        "title": "Booking mode",
+        "description": "Choose whether the fee is distributed evenly across all hours of the cycle or booked as a lump sum at the start of each cycle.",
+        "data": {
+          "booking_mode": "Booking mode",
+          "back": "Back without saving"
+        }
       }
     },
     "error": {
-      "invalid_fee": "Monthly base fee must not be negative.",
+      "invalid_fee": "Base fee must not be negative.",
       "end_before_start": "End date must not be before start date.",
       "overlapping_periods": "This period overlaps with an existing fee period."
     }
@@ -99,6 +121,19 @@
         "electricity": "Electricity (kWh)",
         "gas": "Gas (m³)",
         "water": "Water (m³)"
+      }
+    },
+    "booking_mode": {
+      "options": {
+        "pro_rata": "Pro-rata hourly (even distribution)",
+        "lump_sum": "Lump sum at start of cycle (1st / 00:00)"
+      }
+    },
+    "billing_cycle": {
+      "options": {
+        "monthly": "Monthly",
+        "daily": "Daily",
+        "yearly": "Yearly"
       }
     }
   },
@@ -119,7 +154,7 @@
         "name": "Base fee costs"
       },
       "current_monthly_fee": {
-        "name": "Current monthly fee"
+        "name": "Current tariff fee"
       },
       "calculated_cost": {
         "name": "Calculated historic costs"

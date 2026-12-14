@@ -1,8 +1,8 @@
-"""Config and options flow for Energy Base Fee."""
+"""Config, options, and reconfigure flow for Energy Base Fee."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -18,11 +18,19 @@ from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    BILLING_CYCLE_DAILY,
+    BILLING_CYCLE_MONTHLY,
+    BILLING_CYCLE_YEARLY,
+    BILLING_CYCLES,
+    BOOKING_MODE_PRO_RATA,
+    BOOKING_MODES,
     CONF_ADD_ANOTHER,
     CONF_BACK,
+    CONF_BOOKING_MODE,
     CONF_EDIT,
     CONF_ENERGY_TYPE,
     CONF_NAME,
+    CONF_PERIOD_CYCLE,
     CONF_PERIOD_END,
     CONF_PERIOD_FEE,
     CONF_PERIOD_START,
@@ -45,6 +53,7 @@ def _validate_period(
     start_str = user_input[CONF_PERIOD_START]
     end_str = user_input.get(CONF_PERIOD_END) or None
     monthly_fee = float(user_input[CONF_PERIOD_FEE])
+    billing_cycle = str(user_input.get(CONF_PERIOD_CYCLE, BILLING_CYCLE_MONTHLY))
 
     if monthly_fee < 0:
         errors[CONF_PERIOD_FEE] = "invalid_fee"
@@ -56,7 +65,12 @@ def _validate_period(
         errors[CONF_PERIOD_END] = "end_before_start"
         return None, errors
 
-    candidate = FeePeriod(start=start_date, end=end_date, monthly_fee=monthly_fee)
+    candidate = FeePeriod(
+        start=start_date,
+        end=end_date,
+        monthly_fee=monthly_fee,
+        billing_cycle=billing_cycle,
+    )
     for idx, raw in enumerate(existing_periods):
         if skip_index is not None and idx == skip_index:
             continue
@@ -68,6 +82,7 @@ def _validate_period(
         CONF_PERIOD_START: start_date.isoformat(),
         CONF_PERIOD_END: end_date.isoformat() if end_date else None,
         CONF_PERIOD_FEE: monthly_fee,
+        CONF_PERIOD_CYCLE: billing_cycle,
     }, errors
 
 
@@ -81,8 +96,29 @@ def _format_period_label(
         if period.get(CONF_PERIOD_END)
         else ("fortlaufend" if is_de else "ongoing")
     )
-    unit_suffix = "Monat" if is_de else "month"
+    cycle = period.get(CONF_PERIOD_CYCLE, BILLING_CYCLE_MONTHLY)
+    if is_de:
+        unit_suffix = {
+            BILLING_CYCLE_DAILY: "Tag",
+            BILLING_CYCLE_MONTHLY: "Monat",
+            BILLING_CYCLE_YEARLY: "Jahr",
+        }.get(cycle, "Monat")
+    else:
+        unit_suffix = {
+            BILLING_CYCLE_DAILY: "day",
+            BILLING_CYCLE_MONTHLY: "month",
+            BILLING_CYCLE_YEARLY: "year",
+        }.get(cycle, "month")
     return f"{start} – {end}: {fee:.2f} {currency}/{unit_suffix}"
+
+
+def _next_period_start_default(periods: list[dict[str, Any]]) -> str:
+    """Suggest the day after the last closed period, or today."""
+    if periods:
+        last = sorted(periods, key=lambda p: p[CONF_PERIOD_START])[-1]
+        if last.get(CONF_PERIOD_END):
+            return (date.fromisoformat(last[CONF_PERIOD_END]) + timedelta(days=1)).isoformat()
+    return dt_util.now().date().isoformat()
 
 
 _DEFAULT_NAMES: dict[str, tuple[str, str]] = {
@@ -101,13 +137,14 @@ def _default_name(hass_lang: str | None, energy_type: str) -> str:
 
 
 class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Energy Base Fee."""
+    """Handle config and reconfigure flows for Energy Base Fee."""
 
     VERSION = 1
 
     def __init__(self) -> None:
         self._name: str = ""
         self._energy_type: str = ENERGY_TYPE_ELECTRICITY
+        self._booking_mode: str = BOOKING_MODE_PRO_RATA
         self._periods: list[dict[str, Any]] = []
 
     async def async_step_user(
@@ -139,11 +176,23 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_user()
             raw_name = (user_input.get(CONF_NAME) or "").strip()
             self._name = raw_name or default_name
+            self._booking_mode = str(
+                user_input.get(CONF_BOOKING_MODE, BOOKING_MODE_PRO_RATA)
+            )
             return await self.async_step_period()
 
         schema = vol.Schema(
             {
                 vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
+                vol.Required(
+                    CONF_BOOKING_MODE, default=BOOKING_MODE_PRO_RATA
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=BOOKING_MODES,
+                        translation_key="booking_mode",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
                 vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
             }
         )
@@ -166,21 +215,36 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                     data={
                         CONF_NAME: self._name,
                         CONF_ENERGY_TYPE: self._energy_type,
+                        CONF_BOOKING_MODE: self._booking_mode,
                     },
                     options={
+                        CONF_BOOKING_MODE: self._booking_mode,
                         CONF_PERIODS: sorted(
                             self._periods, key=lambda p: p[CONF_PERIOD_START]
                         ),
                     },
                 )
 
-        default_start = dt_util.now().date().replace(day=1).isoformat()
+        default_start = (
+            _next_period_start_default(self._periods)
+            if self._periods
+            else dt_util.now().date().replace(day=1).isoformat()
+        )
         schema = vol.Schema(
             {
                 vol.Required(
                     CONF_PERIOD_START, default=default_start
                 ): selector.DateSelector(),
                 vol.Optional(CONF_PERIOD_END): selector.DateSelector(),
+                vol.Required(
+                    CONF_PERIOD_CYCLE, default=BILLING_CYCLE_MONTHLY
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=BILLING_CYCLES,
+                        translation_key="billing_cycle",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
                 vol.Required(CONF_PERIOD_FEE, default=10.0): selector.NumberSelector(
                     selector.NumberSelectorConfig(
                         min=0,
@@ -201,6 +265,59 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"count": str(len(self._periods))},
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Allow renaming or changing energy type / booking mode after setup."""
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            new_name = (user_input.get(CONF_NAME) or "").strip() or entry.title
+            new_type = user_input[CONF_ENERGY_TYPE]
+            new_mode = user_input[CONF_BOOKING_MODE]
+            new_options = dict(entry.options)
+            new_options[CONF_BOOKING_MODE] = new_mode
+            return self.async_update_reload_and_abort(
+                entry,
+                title=new_name,
+                data_updates={
+                    CONF_NAME: new_name,
+                    CONF_ENERGY_TYPE: new_type,
+                    CONF_BOOKING_MODE: new_mode,
+                },
+                options=new_options,
+            )
+
+        current_name = entry.data.get(CONF_NAME, entry.title)
+        current_type = entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+        current_mode = entry.options.get(
+            CONF_BOOKING_MODE,
+            entry.data.get(CONF_BOOKING_MODE, BOOKING_MODE_PRO_RATA),
+        )
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, default=current_name): selector.TextSelector(),
+                vol.Required(
+                    CONF_ENERGY_TYPE, default=current_type
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=ENERGY_TYPES,
+                        translation_key="energy_type",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(
+                    CONF_BOOKING_MODE, default=current_mode
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=BOOKING_MODES,
+                        translation_key="booking_mode",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="reconfigure", data_schema=schema)
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -208,12 +325,16 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class EnergyBaseFeeOptionsFlow(OptionsFlow):
-    """Manage fee periods and backfill range for an existing entry."""
+    """Manage fee periods and booking mode for an existing entry."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         self._entry = config_entry
         self._periods: list[dict[str, Any]] = list(
             config_entry.options.get(CONF_PERIODS, [])
+        )
+        self._booking_mode: str = config_entry.options.get(
+            CONF_BOOKING_MODE,
+            config_entry.data.get(CONF_BOOKING_MODE, BOOKING_MODE_PRO_RATA),
         )
         self._edit_index: int | None = None
 
@@ -223,7 +344,7 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         options = ["add_period"]
         if self._periods:
             options.extend(["edit_period", "remove_period"])
-        options.append("save")
+        options.extend(["booking_mode", "save"])
         return self.async_show_menu(step_id="init", menu_options=options)
 
     async def async_step_add_period(
@@ -239,12 +360,22 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
                 self._periods.sort(key=lambda p: p[CONF_PERIOD_START])
                 return await self.async_step_init()
 
+        default_start = _next_period_start_default(self._periods)
         schema = vol.Schema(
             {
                 vol.Required(
-                    CONF_PERIOD_START, default=dt_util.now().date().isoformat()
+                    CONF_PERIOD_START, default=default_start
                 ): selector.DateSelector(),
                 vol.Optional(CONF_PERIOD_END): selector.DateSelector(),
+                vol.Required(
+                    CONF_PERIOD_CYCLE, default=BILLING_CYCLE_MONTHLY
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=BILLING_CYCLES,
+                        translation_key="billing_cycle",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
                 vol.Required(CONF_PERIOD_FEE, default=10.0): selector.NumberSelector(
                     selector.NumberSelectorConfig(
                         min=0,
@@ -320,6 +451,18 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         else:
             schema_dict[vol.Optional(CONF_PERIOD_END)] = selector.DateSelector()
         schema_dict[
+            vol.Required(
+                CONF_PERIOD_CYCLE,
+                default=current.get(CONF_PERIOD_CYCLE, BILLING_CYCLE_MONTHLY),
+            )
+        ] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=BILLING_CYCLES,
+                translation_key="billing_cycle",
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        )
+        schema_dict[
             vol.Required(CONF_PERIOD_FEE, default=float(current[CONF_PERIOD_FEE]))
         ] = selector.NumberSelector(
             selector.NumberSelectorConfig(
@@ -369,9 +512,35 @@ class EnergyBaseFeeOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(step_id="remove_period", data_schema=schema)
 
+    async def async_step_booking_mode(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            if user_input.get(CONF_BACK):
+                return await self.async_step_init()
+            self._booking_mode = str(user_input[CONF_BOOKING_MODE])
+            return await self.async_step_init()
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_BOOKING_MODE, default=self._booking_mode
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=BOOKING_MODES,
+                        translation_key="booking_mode",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
+            }
+        )
+        return self.async_show_form(step_id="booking_mode", data_schema=schema)
+
     async def async_step_save(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         new_options = dict(self._entry.options)
+        new_options[CONF_BOOKING_MODE] = self._booking_mode
         new_options[CONF_PERIODS] = self._periods
         return self.async_create_entry(title="", data=new_options)

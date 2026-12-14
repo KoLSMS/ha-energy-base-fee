@@ -29,11 +29,28 @@ Home Assistant's Energy Dashboard calculates energy costs solely from consumptio
 
 ## Features
 
-- **Ongoing pro-rata calculation:** Every hour, the cost sensor automatically adds `monthly_fee / hours_in_month` (DST-aware for exact monthly totals) and catches up any missed hours after a restart.
-- **Supports electricity, gas, and water:** Choose `electricity` (`kWh`), `gas` (`m³`), or `water` (`m³`) during setup.
-- **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) without overlapping gaps.
+- **Flexible billing cycles:** Configure **daily**, **monthly**, or **yearly** fixed fees per tariff period.
+- **Two booking modes:** Choose between **pro-rata hourly** (evenly distributed across every hour of the day/month/year, DST- and leap-year-aware) or **lump sum** (booked at `00:00` on the 1st of the cycle).
+- **Supports electricity, gas, and water:** Choose `electricity` (`kWh`), `gas` (`m³`), or `water` (`m³`) during setup — and rename or adjust via **Reconfigure** anytime.
+- **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) with smart start-date suggestions.
 - **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database up to the current hour — keeping your live cost sensor in sync.
+- **Startup Energy Dashboard reminder:** Automatically checks on startup whether both sensors are linked in the Energy Dashboard and reminds you until configured.
 - **English & German UI:** Automatically uses German when Home Assistant is set to German, and English for all other languages.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><strong>1. Configure menu</strong></td>
+    <td align="center"><strong>2. Fee period</strong></td>
+    <td align="center"><strong>3. Device diagnostics</strong></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/configure-menu.png" alt="Configure menu" width="260" /></td>
+    <td><img src="docs/screenshots/add-period.png" alt="Add fee period" width="260" /></td>
+    <td><img src="docs/screenshots/device-diagnostics.png" alt="Device diagnostics" width="260" /></td>
+  </tr>
+</table>
 
 > [!IMPORTANT]
 > **How it appears in the Energy Dashboard**
@@ -94,7 +111,6 @@ There is also the action `energy_base_fee.run` (with `dry_run: true/false` and r
 
 ## Limitations
 
-- **Pro-rata hourly booking only:** Monthly fees are distributed evenly across all hours of each calendar month rather than booked as a single lump sum on one day.
 - **Separate line item in the Energy Dashboard:** Appears as a `0 kWh` / `0 m³` entry alongside your actual meter so your existing unit-price setup does not need to be replaced.
 
 ## Support

@@ -3,36 +3,47 @@
     "step": {
       "user": {
         "title": "Energieart auswählen",
-        "description": "Wähle die Energieart aus, für die du die monatliche Grundgebühr erfassen möchtest.",
+        "description": "Wähle die Energieart aus, für die du die Grundgebühr erfassen möchtest.",
         "data": {
           "energy_type": "Energieart"
         }
       },
       "details": {
-        "title": "Name",
-        "description": "Passe den vorausgefüllten Namen bei Bedarf an.",
+        "title": "Name & Buchungsart",
+        "description": "Passe den vorausgefüllten Namen bei Bedarf an und wähle, wie die Gebühr verbucht werden soll.",
         "data": {
           "name": "Name",
+          "booking_mode": "Buchungsart",
           "back": "Zurück zum vorherigen Schritt"
         }
       },
       "period": {
         "title": "Grundgebühr-Zeitraum hinzufügen",
-        "description": "Monatliche Grundgebühr und Gültigkeitszeitraum angeben (bisher erfasst: {count}).\n\nWichtig: Nach dem Abschluss musst du den erstellten 0-Verbrauch-Energiesensor und den Grundgebühr-Kostensensor noch einmalig unter Einstellungen → Dashboards → Energy verknüpfen (du erhältst dazu auch eine Benachrichtigung mit den genauen Entitäts-IDs).",
+        "description": "Grundgebühr, Abrechnungsrhythmus und Gültigkeitszeitraum angeben (bisher erfasst: {count}).\n\nWichtig: Nach dem Abschluss musst du den erstellten 0-Verbrauch-Energiesensor und den Grundgebühr-Kostensensor noch einmalig unter Einstellungen → Dashboards → Energy verknüpfen (du erhältst dazu auch eine Benachrichtigung mit den genauen Entitäts-IDs).",
         "data": {
           "start": "Gültig ab",
           "end": "Gültig bis (optional)",
-          "monthly_fee": "Monatliche Grundgebühr",
+          "billing_cycle": "Abrechnungsrhythmus",
+          "monthly_fee": "Grundgebühr",
           "add_another": "Weiteren Tarifzeitraum hinzufügen",
           "back": "Zurück zum vorherigen Schritt"
         },
         "data_description": {
           "end": "Leer lassen, wenn der Tarif ohne Enddatum fortlaufend gilt."
         }
+      },
+      "reconfigure": {
+        "title": "Energie-Grundgebühr neu konfigurieren",
+        "description": "Name, Energieart oder Buchungsart für diesen Eintrag anpassen.",
+        "data": {
+          "name": "Name",
+          "energy_type": "Energieart",
+          "booking_mode": "Buchungsart"
+        }
       }
     },
     "error": {
-      "invalid_fee": "Die monatliche Grundgebühr darf nicht negativ sein.",
+      "invalid_fee": "Die Grundgebühr darf nicht negativ sein.",
       "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
       "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum."
     }
@@ -45,6 +56,7 @@
           "add_period": "Tarifzeitraum hinzufügen",
           "edit_period": "Tarifzeitraum bearbeiten",
           "remove_period": "Tarifzeitraum entfernen",
+          "booking_mode": "Buchungsart",
           "save": "Speichern & schließen"
         }
       },
@@ -53,7 +65,8 @@
         "data": {
           "start": "Gültig ab",
           "end": "Gültig bis (optional)",
-          "monthly_fee": "Monatliche Grundgebühr",
+          "billing_cycle": "Abrechnungsrhythmus",
+          "monthly_fee": "Grundgebühr",
           "back": "Zurück ohne Speichern"
         },
         "data_description": {
@@ -72,7 +85,8 @@
         "data": {
           "start": "Gültig ab",
           "end": "Gültig bis (optional)",
-          "monthly_fee": "Monatliche Grundgebühr",
+          "billing_cycle": "Abrechnungsrhythmus",
+          "monthly_fee": "Grundgebühr",
           "back": "Zurück ohne Speichern"
         },
         "data_description": {
@@ -85,10 +99,18 @@
           "remove": "Zu entfernender Zeitraum",
           "back": "Zurück ohne Entfernen"
         }
+      },
+      "booking_mode": {
+        "title": "Buchungsart",
+        "description": "Wähle, ob die Gebühr gleichmäßig auf alle Stunden verteilt oder jeweils zu Beginn des Zyklus auf einen Schlag gebucht wird.",
+        "data": {
+          "booking_mode": "Buchungsart",
+          "back": "Zurück ohne Speichern"
+        }
       }
     },
     "error": {
-      "invalid_fee": "Die monatliche Grundgebühr darf nicht negativ sein.",
+      "invalid_fee": "Die Grundgebühr darf nicht negativ sein.",
       "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
       "overlapping_periods": "Dieser Zeitraum überschneidet sich mit einem bestehenden Tarifzeitraum."
     }
@@ -99,6 +121,19 @@
         "electricity": "Strom (kWh)",
         "gas": "Gas (m³)",
         "water": "Wasser (m³)"
+      }
+    },
+    "booking_mode": {
+      "options": {
+        "pro_rata": "Anteilig stündlich (gleichmäßig verteilt)",
+        "lump_sum": "Einmalig zu Beginn des Zyklus (1. / 00:00)"
+      }
+    },
+    "billing_cycle": {
+      "options": {
+        "monthly": "Monatlich",
+        "daily": "Täglich",
+        "yearly": "Jährlich"
       }
     }
   },
@@ -119,7 +154,7 @@
         "name": "Grundgebühr-Kosten"
       },
       "current_monthly_fee": {
-        "name": "Aktuelle Monatsgebühr"
+        "name": "Aktuelle Tarifgebühr"
       },
       "calculated_cost": {
         "name": "Berechnete historische Kosten"

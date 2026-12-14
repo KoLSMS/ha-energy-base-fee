@@ -20,7 +20,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_PERIOD_END, CONF_PERIOD_FEE, CONF_PERIOD_START
+from .const import (
+    BILLING_CYCLE_DAILY,
+    BILLING_CYCLE_MONTHLY,
+    BILLING_CYCLE_YEARLY,
+    BOOKING_MODE_LUMP_SUM,
+    BOOKING_MODE_PRO_RATA,
+    CONF_PERIOD_CYCLE,
+    CONF_PERIOD_END,
+    CONF_PERIOD_FEE,
+    CONF_PERIOD_START,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,11 +44,12 @@ class BaseFeeError(HomeAssistantError):
 
 @dataclass(frozen=True, slots=True)
 class FeePeriod:
-    """A monthly base fee that was valid between two dates (both inclusive)."""
+    """A base fee that was valid between two dates (both inclusive)."""
 
     start: date
     end: date | None
     monthly_fee: float
+    billing_cycle: str = BILLING_CYCLE_MONTHLY
 
     def covers(self, day: date) -> bool:
         """Return True if the period covers the given local day."""
@@ -52,6 +63,7 @@ class FeePeriod:
             start=date.fromisoformat(data[CONF_PERIOD_START]),
             end=date.fromisoformat(end) if end else None,
             monthly_fee=float(data[CONF_PERIOD_FEE]),
+            billing_cycle=str(data.get(CONF_PERIOD_CYCLE, BILLING_CYCLE_MONTHLY)),
         )
 
     def overlaps(self, other: FeePeriod) -> bool:
@@ -102,6 +114,16 @@ def floor_to_hour(dt: datetime) -> datetime:
 
 
 @lru_cache(maxsize=256)
+def hours_in_local_day(day: date, tz_key: str, tz: tzinfo) -> int:
+    """Return the exact number of hours in the given local calendar day (DST-aware)."""
+    day_start = datetime(day.year, day.month, day.day, tzinfo=tz)
+    next_day = day + timedelta(days=1)
+    day_end = datetime(next_day.year, next_day.month, next_day.day, tzinfo=tz)
+    diff = day_end.astimezone(dt_util.UTC) - day_start.astimezone(dt_util.UTC)
+    return max(1, round(diff.total_seconds() / 3600))
+
+
+@lru_cache(maxsize=256)
 def hours_in_local_month(year: int, month: int, tz_key: str, tz: tzinfo) -> int:
     """Return the exact number of hours in the given local calendar month (DST-aware)."""
     month_start = datetime(year, month, 1, tzinfo=tz)
@@ -112,24 +134,64 @@ def hours_in_local_month(year: int, month: int, tz_key: str, tz: tzinfo) -> int:
     return max(1, round(diff.total_seconds() / 3600))
 
 
-def fee_for_day(day: date, periods: Iterable[FeePeriod]) -> float | None:
-    """Return the monthly fee valid on the given local date, or None."""
+@lru_cache(maxsize=64)
+def hours_in_local_year(year: int, tz_key: str, tz: tzinfo) -> int:
+    """Return the exact number of hours in the given local calendar year (leap/DST-aware)."""
+    year_start = datetime(year, 1, 1, tzinfo=tz)
+    year_end = datetime(year + 1, 1, 1, tzinfo=tz)
+    diff = year_end.astimezone(dt_util.UTC) - year_start.astimezone(dt_util.UTC)
+    return max(1, round(diff.total_seconds() / 3600))
+
+
+def period_for_day(day: date, periods: Iterable[FeePeriod]) -> FeePeriod | None:
+    """Return the FeePeriod valid on the given local date, or None."""
     for period in periods:
         if period.covers(day):
-            return period.monthly_fee
+            return period
     return None
 
 
+def fee_for_day(day: date, periods: Iterable[FeePeriod]) -> float | None:
+    """Return the configured fee valid on the given local date, or None."""
+    period = period_for_day(day, periods)
+    return period.monthly_fee if period is not None else None
+
+
 def hourly_fee_for(
-    hour_utc: datetime, periods: Iterable[FeePeriod], tz: tzinfo
+    hour_utc: datetime,
+    periods: Iterable[FeePeriod],
+    tz: tzinfo,
+    booking_mode: str = BOOKING_MODE_PRO_RATA,
 ) -> float | None:
-    """Return the pro-rata hourly fee for the given UTC hour, or None if uncovered."""
+    """Return the fee to book for the given UTC hour, or None if uncovered."""
     local_dt = hour_utc.astimezone(tz)
-    monthly_fee = fee_for_day(local_dt.date(), periods)
-    if monthly_fee is None:
+    period = period_for_day(local_dt.date(), periods)
+    if period is None:
         return None
-    hours = hours_in_local_month(local_dt.year, local_dt.month, str(tz), tz)
-    return monthly_fee / hours
+
+    if booking_mode == BOOKING_MODE_LUMP_SUM:
+        if period.billing_cycle == BILLING_CYCLE_DAILY:
+            return period.monthly_fee if local_dt.hour == 0 else 0.0
+        if period.billing_cycle == BILLING_CYCLE_YEARLY:
+            return (
+                period.monthly_fee
+                if (local_dt.month == 1 and local_dt.day == 1 and local_dt.hour == 0)
+                else 0.0
+            )
+        # Monthly lump sum: 1st of month at 00:00 local time
+        return (
+            period.monthly_fee
+            if (local_dt.day == 1 and local_dt.hour == 0)
+            else 0.0
+        )
+
+    if period.billing_cycle == BILLING_CYCLE_DAILY:
+        hours = hours_in_local_day(local_dt.date(), str(tz), tz)
+    elif period.billing_cycle == BILLING_CYCLE_YEARLY:
+        hours = hours_in_local_year(local_dt.year, str(tz), tz)
+    else:
+        hours = hours_in_local_month(local_dt.year, local_dt.month, str(tz), tz)
+    return period.monthly_fee / hours
 
 
 def _build_cost_metadata(hass: HomeAssistant, statistic_id: str, unit: str) -> StatisticMetaData:
@@ -204,6 +266,7 @@ async def async_backfill_base_fee(
     cutoff: datetime,
     periods: list[FeePeriod],
     dry_run: bool,
+    booking_mode: str = BOOKING_MODE_PRO_RATA,
 ) -> BaseFeeResult:
     """Calculate and (unless dry_run) write historic base fee statistics."""
     start_bound = floor_to_hour(start)
@@ -237,7 +300,7 @@ async def async_backfill_base_fee(
     new_sums: dict[datetime, float] = {}
     cursor = start_bound
     while cursor < cutoff_bound:
-        fee = hourly_fee_for(cursor, periods, tz)
+        fee = hourly_fee_for(cursor, periods, tz, booking_mode)
         if fee is None:
             result.hours_without_fee += 1
         else:

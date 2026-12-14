@@ -21,6 +21,10 @@ from homeassistant.util import dt as dt_util
 from . import BaseFeeConfigEntry, BaseFeeManager
 from .button import device_info
 from .const import (
+    BILLING_CYCLE_DAILY,
+    BILLING_CYCLE_MONTHLY,
+    BILLING_CYCLE_YEARLY,
+    CONF_PERIOD_CYCLE,
     CONF_PERIOD_END,
     CONF_PERIOD_FEE,
     CONF_PERIOD_START,
@@ -37,6 +41,7 @@ from .fee_calculator import (
     fee_for_day,
     floor_to_hour,
     hourly_fee_for,
+    period_for_day,
 )
 
 MAX_STATE_LENGTH = 255
@@ -159,7 +164,9 @@ class BaseFeeCostSensor(RestoreSensor):
 
         if self._last_booked_hour is None:
             # First run: book only the current hour
-            fee = hourly_fee_for(current_hour, periods, tz)
+            fee = hourly_fee_for(
+                current_hour, periods, tz, self._manager.booking_mode
+            )
             if fee is not None:
                 self._attr_native_value = round(
                     float(self._attr_native_value or 0.0) + fee, ROUND_DIGITS
@@ -170,7 +177,7 @@ class BaseFeeCostSensor(RestoreSensor):
         cursor = self._last_booked_hour + timedelta(hours=1)
         total = float(self._attr_native_value or 0.0)
         while cursor <= current_hour:
-            fee = hourly_fee_for(cursor, periods, tz)
+            fee = hourly_fee_for(cursor, periods, tz, self._manager.booking_mode)
             if fee is not None:
                 total += fee
             self._last_booked_hour = cursor
@@ -200,19 +207,20 @@ class BaseFeeCostSensor(RestoreSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        active = period_for_day(dt_util.now().date(), self._manager.periods)
         return {
             "energy_type": self._manager.energy_type,
+            "booking_mode": self._manager.booking_mode,
             "last_booked_hour": (
                 self._last_booked_hour.isoformat() if self._last_booked_hour else None
             ),
-            "current_monthly_fee": fee_for_day(
-                dt_util.now().date(), self._manager.periods
-            ),
+            "current_fee": active.monthly_fee if active else None,
+            "current_billing_cycle": active.billing_cycle if active else None,
         }
 
 
 class BaseFeeCurrentMonthlySensor(SensorEntity):
-    """Diagnostic sensor showing the currently active monthly base fee."""
+    """Diagnostic sensor showing the currently active base fee."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "current_monthly_fee"
@@ -230,6 +238,14 @@ class BaseFeeCurrentMonthlySensor(SensorEntity):
     @property
     def native_value(self) -> float | None:
         return fee_for_day(dt_util.now().date(), self._manager.periods)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        active = period_for_day(dt_util.now().date(), self._manager.periods)
+        return {
+            "billing_cycle": active.billing_cycle if active else None,
+            "booking_mode": self._manager.booking_mode,
+        }
 
 
 class BaseFeeResultSensor(SensorEntity):
@@ -340,15 +356,31 @@ class BaseFeePeriodsSensor(SensorEntity):
         if not periods:
             return "Keine Tarife" if is_de else "None"
         currency = self._hass.config.currency
+        cycle_labels_de = {
+            BILLING_CYCLE_DAILY: "Tag",
+            BILLING_CYCLE_MONTHLY: "Monat",
+            BILLING_CYCLE_YEARLY: "Jahr",
+        }
+        cycle_labels_en = {
+            BILLING_CYCLE_DAILY: "day",
+            BILLING_CYCLE_MONTHLY: "month",
+            BILLING_CYCLE_YEARLY: "year",
+        }
         parts: list[str] = []
         for p in periods:
             start = date.fromisoformat(p[CONF_PERIOD_START]).strftime("%d.%m.%Y")
             fee = float(p[CONF_PERIOD_FEE])
+            cycle = p.get(CONF_PERIOD_CYCLE, BILLING_CYCLE_MONTHLY)
+            cycle_str = (
+                cycle_labels_de.get(cycle, "Monat")
+                if is_de
+                else cycle_labels_en.get(cycle, "month")
+            )
             if p.get(CONF_PERIOD_END):
                 end = date.fromisoformat(p[CONF_PERIOD_END]).strftime("%d.%m.%Y")
             else:
                 end = "fortlaufend" if is_de else "ongoing"
-            parts.append(f"{start} – {end}: {fee:.2f} {currency}")
+            parts.append(f"{start} – {end}: {fee:.2f} {currency}/{cycle_str}")
         return _truncate_state(" | ".join(parts))
 
     @property

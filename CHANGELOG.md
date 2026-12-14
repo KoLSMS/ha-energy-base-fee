@@ -2,6 +2,16 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.0] - 2026-12-14
+
+### Added
+- **Billing cycles per period:** Choose between **Daily**, **Monthly**, and **Yearly** fixed fees per tariff period (DST- and leap-year-aware).
+- **Booking modes:** Choose between **Pro-rata hourly** (even distribution) and **Lump sum** (full amount booked at `00:00` at the start of each cycle) during setup or via Configure.
+- **Reconfigure flow:** Rename an existing entry or change its energy type and booking mode anytime via **Reconfigure**.
+- **Smart period defaults:** Adding a new tariff period automatically suggests the day after the previous closed period.
+- **Unit tests & CI:** Added `pytest` unit test suite covering DST transitions, leap years, billing cycles, and lump-sum vs. pro-rata booking.
+- **README screenshots:** Added screenshots to `docs/screenshots/` and embedded them in `README.md`.
+
 ## [1.0.14] - 2026-12-08
 
 ### Added

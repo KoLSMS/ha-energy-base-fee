@@ -27,6 +27,8 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_DRY_RUN,
+    BOOKING_MODE_PRO_RATA,
+    CONF_BOOKING_MODE,
     CONF_ENERGY_TYPE,
     CONF_NAME,
     CONF_PERIODS,
@@ -76,6 +78,13 @@ class BaseFeeManager:
         return self.entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
 
     @property
+    def booking_mode(self) -> str:
+        return self.entry.options.get(
+            CONF_BOOKING_MODE,
+            self.entry.data.get(CONF_BOOKING_MODE, BOOKING_MODE_PRO_RATA),
+        )
+
+    @property
     def periods(self) -> list[FeePeriod]:
         return [FeePeriod.from_dict(p) for p in self.entry.options.get(CONF_PERIODS, [])]
 
@@ -121,6 +130,7 @@ class BaseFeeManager:
                 cutoff=end_hour,
                 periods=self.periods,
                 dry_run=dry_run,
+                booking_mode=self.booking_mode,
             )
 
         self.last_result = result
