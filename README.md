@@ -37,21 +37,6 @@ Home Assistant's Energy Dashboard calculates energy costs solely from consumptio
 - **Startup Energy Dashboard reminder:** Automatically checks on startup whether both sensors are linked in the Energy Dashboard and reminds you until configured.
 - **English & German UI:** Automatically uses German when Home Assistant is set to German, and English for all other languages.
 
-## Screenshots
-
-<table>
-  <tr>
-    <td align="center"><strong>1. Configure menu</strong></td>
-    <td align="center"><strong>2. Fee period</strong></td>
-    <td align="center"><strong>3. Device diagnostics</strong></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/configure-menu.png" alt="Configure menu" width="260" /></td>
-    <td><img src="docs/screenshots/add-period.png" alt="Add fee period" width="260" /></td>
-    <td><img src="docs/screenshots/device-diagnostics.png" alt="Device diagnostics" width="260" /></td>
-  </tr>
-</table>
-
 > [!IMPORTANT]
 > **How it appears in the Energy Dashboard**
 > Because the Energy Dashboard requires every cost statistic to be linked to an energy/gas/water source, this integration creates a virtual **0-consumption** source (`0.0 kWh` / `0.0 m³`) alongside the cumulative **Base fee costs** sensor. You add both as a separate entry in the Energy Dashboard so your consumption totals remain accurate while the fixed costs are added to your total bill.
