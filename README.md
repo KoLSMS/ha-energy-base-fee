@@ -20,12 +20,16 @@
 
 ## Why?
 
-Home Assistant's Energy Dashboard calculates energy costs solely from consumption (`kWh` or `m³`) multiplied by a unit price. Monthly fixed base fees (standing charges / meter rental fees) are not supported natively — which means your total energy costs in the Energy Dashboard are always lower than your actual utility bill.
+Home Assistant's Energy Dashboard has historically calculated energy costs solely from consumption (`kWh` or `m³`) multiplied by a unit price. Even with Home Assistant's upcoming native **Fixed costs** feature (which books a lump sum once at the start of each period from the time you set it up), there is still no built-in way to **backfill historic months**, **recalculate past tariff changes**, or **distribute fees evenly (pro-rata)** across days and hours.
 
 **Energy Base Fee** closes this gap without touching your existing kWh/m³ price configuration:
 
 - **Your existing meter & kWh/m³ prices stay untouched.**
 - **The base fee appears as its own line item** in the Energy Dashboard and is automatically included in your total energy costs.
+
+> [!NOTE]
+> **Home Assistant native Fixed Costs vs. Energy Base Fee**  
+> If you only need a simple ongoing lump-sum fee added once at the start of each day/month/year from today onwards (and are on a Home Assistant version that includes native Fixed Costs), the built-in option may be all you need. Choose **Energy Base Fee** if you want **pro-rata hourly distribution** (no cost spike on the 1st of the month), **retroactive backfilling** for past months or years, **date-range tariff history**, or support on Home Assistant `2025.1.0+`.
 
 ## Features
 
