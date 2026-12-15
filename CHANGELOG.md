@@ -2,6 +2,12 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.1] - 2026-12-15
+
+### Changed
+- Replaced German UI screenshots with English `v1.1.0` screenshots in `docs/screenshots/` and `README.md`.
+- Updated `README.md` with a note comparing **Energy Base Fee** to Home Assistant's upcoming native **Fixed costs** feature.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
