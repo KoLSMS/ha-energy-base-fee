@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.2] - 2026-12-15
+
+### Added
+- Enabled `zip_release` (`energy_base_fee.zip`) in `hacs.json` and added a GitHub Actions workflow to automatically attach `energy_base_fee.zip` to every release so HACS/Marketplace can track download counts and install faster.
+
 ## [1.1.1] - 2026-12-15
 
 ### Changed

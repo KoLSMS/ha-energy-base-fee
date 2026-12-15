@@ -1,0 +1,24 @@
+name: Release Asset
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-zip:
+    name: Build and upload release zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Package integration
+        run: |
+          cd custom_components/energy_base_fee
+          zip -r ../../energy_base_fee.zip . -x "*__pycache__*" "*.pyc"
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" energy_base_fee.zip --clobber
