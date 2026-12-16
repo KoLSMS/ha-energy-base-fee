@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.4] - 2026-12-16
+
+### Changed
+- Updated the `README.md` subtitle and GitHub repository description to reflect daily, monthly, and yearly fixed base fees.
+
 ## [1.1.3] - 2026-12-16
 
 ### Changed
