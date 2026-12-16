@@ -63,7 +63,7 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 ## How it works
 
 1. Creates a virtual energy/gas/water sensor that stays at `0.0` (`kWh` or `m³`) and a cumulative monetary cost sensor (`EUR`, `USD`, …).
-2. Every hour at `:00:05`, the cost sensor adds the exact pro-rata share of the currently active monthly base fee.
+2. Every hour at `:00:05`, the cost sensor updates automatically — either adding the exact pro-rata hourly share or booking the lump sum at the start of each cycle (`daily`, `monthly`, or `yearly`).
 3. When backfilling historic periods, it computes the hourly running total from the earliest configured fee period up to the current full hour and imports the statistics into the recorder database.
 4. The live cost sensor is automatically synced to that exact total so ongoing hourly updates continue seamlessly.
 
@@ -73,8 +73,8 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 
 [![Open your Home Assistant instance and open a repository in the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=KoLSMS&repository=ha-energy-base-fee&category=integration)
 
-1. Click the button above (or go to *HACS* → ⋮ → *Custom repositories* and add `https://github.com/KoLSMS/ha-energy-base-fee` with category *Integration*).
-2. Install **Energy Base Fee** and restart Home Assistant.
+1. Search for **Energy Base Fee** in HACS (it is part of the default catalog) and install it — or click the button above.
+2. Restart Home Assistant.
 
 ### Manual
 
@@ -87,8 +87,8 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 *Settings → Devices & services → Add integration → Energy Base Fee*
 
 1. **Energy type:** Choose `Electricity (kWh)`, `Gas (m³)`, or `Water (m³)`.
-2. **Name:** Adjust the pre-filled name if needed.
-3. **Fee periods:** Enter the monthly base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
+2. **Name & booking mode:** Adjust the pre-filled name if needed and choose between **Pro-rata hourly** and **Lump sum** (can also be changed later via **Configure** or **Reconfigure**).
+3. **Fee periods:** Choose the **Billing cycle** (`Daily`, `Monthly`, or `Yearly`), enter the base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
 4. **Add to Energy Dashboard:**
    - Go to *Settings → Dashboards → Energy*.
    - Under *Electricity grid* / *Gas consumption* / *Water consumption*, click *Add consumption*.
@@ -101,12 +101,12 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 |---|---|
 | `sensor.…_energy_0_consumption` | Virtual `0.0` energy/gas/water source for the Energy Dashboard. |
 | `sensor.…_base_fee_costs` | Cumulative base fee cost sensor (select under *total costs* in the Energy Dashboard). |
-| `sensor.…_current_monthly_fee` | Diagnostic sensor showing the currently active monthly base fee. |
+| `sensor.…_current_tariff_fee` | Diagnostic sensor showing the currently active base fee. |
 | `button.…_calculate_preview` | Dry-run preview of historic base fee costs (writes nothing). |
 | `button.…_write_costs` | Writes historic base fee statistics to the recorder database. |
 | `sensor.…_calculated_historic_costs` | Result of the last preview/write run, with details as attributes. |
 | `sensor.…_backfill_start` | Diagnostic sensor showing the effective backfill start date. |
-| `sensor.…_fee_periods` | Diagnostic sensor listing all configured monthly fee periods. |
+| `sensor.…_fee_periods` | Diagnostic sensor listing all configured fee periods. |
 
 There is also the action `energy_base_fee.run` (with `dry_run: true/false` and response data).
 
