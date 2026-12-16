@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  Include monthly fixed base fees for <strong>electricity, gas, and water</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing (pro-rata hourly)</strong> and <strong>retroactively (backfill)</strong>.
+  Include fixed base fees (daily, monthly, or yearly) for <strong>electricity, gas, and water</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing</strong> and <strong>retroactively (backfill)</strong>.
 </p>
 
 > [!NOTE]
