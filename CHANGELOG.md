@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.3] - 2026-12-16
+
+### Changed
+- Updated `README.md` installation instructions for the official HACS default catalog (removed custom repository step) and documented **Billing cycle** (`Daily` / `Monthly` / `Yearly`) and **Booking mode** (`Pro-rata` / `Lump sum`) under **Configuration** and **How it works**.
+
 ## [1.1.2] - 2026-12-15
 
 ### Added
