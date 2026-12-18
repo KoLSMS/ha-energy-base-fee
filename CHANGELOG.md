@@ -2,6 +2,12 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.5] - 2026-12-18
+
+### Changed
+- Updated `README.md` terminology and installation badges from HACS to **Home Assistant Marketplace** (including `marketplace_repository` redirect and *Settings → Marketplace* instructions).
+- Added the GitHub total downloads badge to `README.md`.
+
 ## [1.1.4] - 2026-12-16
 
 ### Changed
