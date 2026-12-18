@@ -17,7 +17,7 @@
 
 > [!NOTE]
 > **Inspiration & Special Thanks:**  
-> Just like [Energy Cost Backfill & Fix](https://github.com/KoLSMS/ha-energy-cost-backfill), this integration was inspired by [simon42](https://www.youtube.com/@simon42). Watching his Home Assistant videos over the years sparked the motivation to build clean, UI-based solutions for the Energy Dashboard — first for historic kWh/m³ costs, and now for monthly fixed base fees as well. Thank you for all the incredible Home Assistant content!
+> Just like [Energy Cost Backfill & Fix](https://github.com/KoLSMS/ha-energy-cost-backfill), this integration was inspired by [simon42](https://www.youtube.com/@simon42). Watching his Home Assistant videos over the years sparked the motivation to build clean, UI-based solutions for the Energy Dashboard — first for historic kWh/m³ costs, and now for fixed base fees as well. Thank you for all the incredible Home Assistant content!
 
 ## Why?
 
