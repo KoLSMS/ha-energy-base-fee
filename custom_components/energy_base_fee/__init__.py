@@ -21,6 +21,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
@@ -231,7 +232,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return result.as_dict()
 
     if not hass.services.has_service(DOMAIN, SERVICE_RUN):
-        hass.services.async_register(
+        async_register_admin_service(
+            hass,
             DOMAIN,
             SERVICE_RUN,
             handle_run,

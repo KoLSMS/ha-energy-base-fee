@@ -109,7 +109,7 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 | `sensor.…_backfill_start` | Diagnostic sensor showing the effective backfill start date. |
 | `sensor.…_fee_periods` | Diagnostic sensor listing all configured fee periods. |
 
-There is also the action `energy_base_fee.run` (with `dry_run: true/false` and response data).
+There is also the admin-only action `energy_base_fee.run` (with `dry_run: true/false` and response data).
 
 > [!CAUTION]
 > Backfilling modifies long-term statistics in the recorder database. **Create a backup first** and check the preview before pressing **Write costs**.

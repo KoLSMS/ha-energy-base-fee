@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.6] - 2026-12-18
+
+### Security
+- Restricted the `energy_base_fee.run` action to administrators via `async_register_admin_service`.
+
 ## [1.1.5] - 2026-12-18
 
 ### Changed
