@@ -5,7 +5,7 @@
 <h1 align="center">Energy Base Fee for Home Assistant</h1>
 
 <p align="center">
-  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-HACS-41BDF5.svg" alt="HACS" /></a>
+  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg" alt="Marketplace" /></a>
   <a href="https://github.com/KoLSMS/ha-energy-base-fee/actions/workflows/validate.yml"><img src="https://github.com/KoLSMS/ha-energy-base-fee/actions/workflows/validate.yml/badge.svg" alt="Validate" /></a>
   <a href="https://github.com/KoLSMS/ha-energy-base-fee/releases"><img src="https://img.shields.io/github/downloads/KoLSMS/ha-energy-base-fee/total.svg" alt="Downloads" /></a>
   <a href="https://ko-fi.com/kolsms"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-FF5E5B.svg?logo=ko-fi&logoColor=white" alt="Buy me a coffee" /></a>
@@ -70,11 +70,11 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 
 ## Installation
 
-### HACS (recommended)
+### Home Assistant Marketplace (recommended)
 
-[![Open your Home Assistant instance and open a repository in the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=KoLSMS&repository=ha-energy-base-fee&category=integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=KoLSMS&repository=ha-energy-base-fee&category=integration)
 
-1. Search for **Energy Base Fee** in HACS (it is part of the default catalog) and install it — or click the button above.
+1. Go to *Settings → Marketplace*, search for **Energy Base Fee** (it is part of the official catalog), and install it — or click the button above.
 2. Restart Home Assistant.
 
 ### Manual
