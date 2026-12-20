@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a problem or unexpected behavior in Energy Base Fee
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version (optional)
+      placeholder: e.g. 1.1.6
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version (optional)
+      placeholder: e.g. 2026.12.0
+  - type: dropdown
+    id: energy_type
+    attributes:
+      label: Energy type (optional)
+      options:
+        - Electricity (kWh)
+        - Gas (m³)
+        - Water (m³)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots (optional)
+      description: Relevant Home Assistant log entries or screenshots, if available.
+      render: text

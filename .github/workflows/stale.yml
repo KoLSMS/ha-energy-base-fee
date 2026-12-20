@@ -1,0 +1,29 @@
+name: Close inactive issues
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          days-before-stale: 30
+          days-before-close: 7
+          stale-issue-label: "stale"
+          exempt-issue-labels: "enhancement,pinned,keep-open"
+          exempt-pr-labels: "pinned,keep-open"
+          stale-issue-message: >
+            This issue has been inactive for 30 days and has been marked as stale.
+            If this is still relevant, please leave a comment — otherwise it will
+            be closed automatically in 7 days.
+          close-issue-message: >
+            Closing this issue due to inactivity. Feel free to reopen it or open
+            a new issue anytime if you still need help!

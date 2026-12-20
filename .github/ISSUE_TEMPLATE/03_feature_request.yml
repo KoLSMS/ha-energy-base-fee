@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement or new feature for Energy Base Fee
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like to add or improve?
+      description: Describe the feature and how it would help your setup.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: Country/utility billing details, examples, or screenshots.
