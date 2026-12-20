@@ -1,6 +1,7 @@
 name: Feature request
 description: Suggest an improvement or new feature for Energy Base Fee
 labels: ["enhancement"]
+assignees: ["KoLSMS"]
 body:
   - type: textarea
     id: description

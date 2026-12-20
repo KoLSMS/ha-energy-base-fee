@@ -1,6 +1,7 @@
 name: Bug report
 description: Report a problem or unexpected behavior in Energy Base Fee
 labels: ["bug"]
+assignees: ["KoLSMS"]
 body:
   - type: textarea
     id: description
