@@ -332,19 +332,21 @@ def _notify_energy_dashboard_setup(
 
     if is_de:
         section_map = {
-            ENERGY_TYPE_ELECTRICITY: "Stromnetz → Verbrauch hinzufügen",
-            "gas": "Gasverbrauch → Gasquelle hinzufügen",
-            "water": "Wasserverbrauch → Wasserquelle hinzufügen",
+            ENERGY_TYPE_ELECTRICITY: ("Strom → Stromnetz", "Aus dem Netz bezogene Energie"),
+            "gas": ("Gas → Gasverbrauch", "Gasverbrauch"),
+            "water": ("Wasser → Wasserverbrauch", "Wasserverbrauch"),
         }
-        section = section_map.get(energy_type, "Verbrauch hinzufügen")
-        title = f"Nächster Schritt: {entry.title} im Energy Dashboard hinzufügen"
+        section, source_field = section_map.get(
+            energy_type, ("Strom → Stromnetz", "Aus dem Netz bezogene Energie")
+        )
+        title = f"Nächster Schritt: {entry.title} im Energie-Dashboard hinzufügen"
         message = "\n".join(
             [
-                "Die Entitäten sind noch nicht im **Energy Dashboard** verknüpft, daher wird die Grundgebühr dort aktuell noch nicht berücksichtigt:",
+                "Die Entitäten sind noch nicht im **Energie-Dashboard** verknüpft, daher wird die Grundgebühr dort aktuell noch nicht berücksichtigt:",
                 "",
-                f"1. Öffne [Einstellungen → Dashboards → Energy](/config/energy) → **{section}**.",
-                f"2. Wähle als Verbrauchs-Entität: `{energy_entity or 'sensor.…_energie_0_verbrauch'}`",
-                "3. Wähle bei den Kosten **„Entität zur Verfolgung der Gesamtkosten verwenden“**.",
+                f"1. Öffne [Einstellungen → Dashboards → Energie](/config/energy) → **{section}**.",
+                f"2. Wähle unter **„{source_field}“**: `{energy_entity or 'sensor.…_energie_0_verbrauch'}`",
+                "3. Wähle unter **„Kostenerfassung“** → **„Eine Entität verwenden, die die Gesamtkosten erfasst“**.",
                 f"4. Wähle als Kosten-Entität: `{cost_entity or 'sensor.…_grundgebuehr_kosten'}`",
             ]
         )

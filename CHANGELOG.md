@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.1.7] - 2026-12-20
+
+### Changed
+- Aligned the German setup notification and translation wording with the official German Home Assistant Energy Dashboard UI (*Einstellungen → Dashboards → Energie*, *Aus dem Netz bezogene Energie*, *Kostenerfassung → Eine Entität verwenden, die die Gesamtkosten erfasst*).
+
 ## [1.1.6] - 2026-12-18
 
 ### Security
