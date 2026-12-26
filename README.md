@@ -15,6 +15,10 @@
   Include fixed base fees (daily, monthly, or yearly) for <strong>electricity, gas, and water</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing</strong> and <strong>retroactively (backfill)</strong>.
 </p>
 
+<p align="center">
+  <a href="https://kolsms.info/projekte/ha-energy-base-fee.html">Project website</a>
+</p>
+
 > [!NOTE]
 > **Inspiration & Special Thanks:**  
 > Just like [Energy Cost Backfill & Fix](https://github.com/KoLSMS/ha-energy-cost-backfill), this integration was inspired by [simon42](https://www.youtube.com/@simon42). Watching his Home Assistant videos over the years sparked the motivation to build clean, UI-based solutions for the Energy Dashboard — first for historic kWh/m³ costs, and now for fixed base fees as well. Thank you for all the incredible Home Assistant content!
