@@ -2,6 +2,12 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b1] - 2026-12-30
+
+### Improved
+- Energy Dashboard linking check now verifies that the `0-consumption` energy sensor and the base fee cost sensor are paired within the **same** source/flow entry (both v1 and v2 schemas).
+- Subscribed to live Energy Dashboard preference updates (`async_listen_updates`) so setup and duplicate `fixed_costs` notifications update automatically when the dashboard configuration changes without requiring a restart.
+
 ## [1.2.0b0] - 2026-12-30
 
 ### Added

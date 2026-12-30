@@ -18,6 +18,7 @@ from homeassistant.core import (
     ServiceCall,
     ServiceResponse,
     SupportsResponse,
+    callback,
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
@@ -252,27 +253,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> b
     async def _check_energy_dashboard(_event: Event | None = None) -> None:
         await _async_remind_if_missing_in_energy_dashboard(hass, entry)
 
+    async def _register_energy_listener(_event: Event | None = None) -> None:
+        await _check_energy_dashboard()
+        await _async_subscribe_energy_updates(hass, entry, _check_energy_dashboard)
+
     if hass.is_running:
-        hass.async_create_task(_check_energy_dashboard())
+        hass.async_create_task(_register_energy_listener())
     else:
         entry.async_on_unload(
-            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _check_energy_dashboard)
+            hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STARTED, _register_energy_listener
+            )
         )
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
 
-def _collect_strings(obj: object, out: set[str]) -> None:
-    """Recursively collect all string values from nested dicts/lists."""
-    if isinstance(obj, str):
-        out.add(obj)
-    elif isinstance(obj, dict):
-        for val in obj.values():
-            _collect_strings(val, out)
-    elif isinstance(obj, list):
-        for item in obj:
-            _collect_strings(item, out)
+def _pair_matches(item: object, energy_entity: str, cost_entity: str) -> bool:
+    """Return True if a single source/flow dict links both energy and cost entities."""
+    return (
+        isinstance(item, dict)
+        and item.get("stat_energy_from") == energy_entity
+        and item.get("stat_cost") == cost_entity
+    )
 
 
 def analyze_energy_dashboard_prefs(
@@ -283,12 +287,13 @@ def analyze_energy_dashboard_prefs(
 ) -> tuple[bool, bool]:
     """Check Energy Dashboard prefs (v1 `energy_sources` and v2 `sources` / `fixed_costs`).
 
-    Returns ``(is_configured, has_native_fixed_cost)``.
+    Ensures ``energy_entity`` and ``cost_entity`` are paired in the same source/flow
+    entry. Returns ``(is_configured, has_native_fixed_cost)``.
     """
     if not isinstance(prefs, dict):
         return False, False
 
-    strings: set[str] = set()
+    is_configured = False
     if "sources" in prefs:
         for src in prefs.get("sources") or []:
             if not isinstance(src, dict):
@@ -300,16 +305,50 @@ def analyze_energy_dashboard_prefs(
                 src_resource == "electricity" and src_type == "home"
             ):
                 continue
-            _collect_strings(src, strings)
+            if _pair_matches(src, energy_entity, cost_entity):
+                is_configured = True
+                break
     else:
-        _collect_strings(prefs.get("energy_sources", []), strings)
+        for src in prefs.get("energy_sources") or []:
+            if not isinstance(src, dict):
+                continue
+            if _pair_matches(src, energy_entity, cost_entity):
+                is_configured = True
+                break
+            if any(
+                _pair_matches(flow, energy_entity, cost_entity)
+                for flow in (src.get("flow_from") or [])
+            ):
+                is_configured = True
+                break
 
-    is_configured = energy_entity in strings and cost_entity in strings
     has_native_fixed_cost = any(
         isinstance(fc, dict) and fc.get("resource") == resource
         for fc in (prefs.get("fixed_costs") or [])
     )
     return is_configured, has_native_fixed_cost
+
+
+async def _async_subscribe_energy_updates(
+    hass: HomeAssistant,
+    entry: BaseFeeConfigEntry,
+    check_coro_fn: Any,
+) -> None:
+    """Re-run the dashboard check whenever Energy Dashboard preferences change."""
+    try:
+        from homeassistant.components.energy.data import async_get_manager
+
+        manager = await async_get_manager(hass)
+        if not hasattr(manager, "async_listen_updates"):
+            return
+
+        @callback
+        def _on_energy_updated() -> None:
+            hass.async_create_task(check_coro_fn())
+
+        entry.async_on_unload(manager.async_listen_updates(_on_energy_updated))
+    except Exception:  # pragma: no cover - defensive against HA internal changes
+        _LOGGER.debug("Could not subscribe to Energy Dashboard updates", exc_info=True)
 
 
 async def _async_inspect_energy_dashboard(

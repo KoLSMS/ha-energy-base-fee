@@ -161,3 +161,40 @@ def test_v2_fixed_costs_overlap_matched_by_resource() -> None:
     assert analyze_energy_dashboard_prefs(
         prefs_v2, ENERGY_ENTITY, COST_ENTITY, "electricity"
     ) == (True, True)
+
+
+def test_entities_in_different_entries_do_not_count_as_paired() -> None:
+    prefs_v1_split = {
+        "energy_sources": [
+            {
+                "type": "grid",
+                "flow_from": [
+                    {"stat_energy_from": ENERGY_ENTITY, "stat_cost": None},
+                    {"stat_energy_from": "sensor.other_energy", "stat_cost": COST_ENTITY},
+                ],
+            }
+        ]
+    }
+    assert analyze_energy_dashboard_prefs(
+        prefs_v1_split, ENERGY_ENTITY, COST_ENTITY, "electricity"
+    ) == (False, False)
+
+    prefs_v2_split = {
+        "sources": [
+            {
+                "resource": "electricity",
+                "type": "meter",
+                "stat_energy_from": ENERGY_ENTITY,
+                "stat_cost": None,
+            },
+            {
+                "resource": "electricity",
+                "type": "meter",
+                "stat_energy_from": "sensor.other_energy",
+                "stat_cost": COST_ENTITY,
+            },
+        ]
+    }
+    assert analyze_energy_dashboard_prefs(
+        prefs_v2_split, ENERGY_ENTITY, COST_ENTITY, "electricity"
+    ) == (False, False)
