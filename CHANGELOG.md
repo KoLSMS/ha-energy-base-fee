@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b3] - 2026-12-30
+
+### Improved
+- Register only a single shared `EnergyManager.async_listen_updates` wrapper per Home Assistant instance and remove entry callbacks cleanly from `hass.data` on unload/reload so no stale listeners accumulate.
+
 ## [1.2.0b2] - 2026-12-30
 
 ### Fixed

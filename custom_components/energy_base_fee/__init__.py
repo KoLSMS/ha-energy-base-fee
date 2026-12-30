@@ -341,20 +341,22 @@ async def _async_subscribe_energy_updates(
         if not hasattr(manager, "async_listen_updates"):
             return
 
-        active = True
+        domain_data = hass.data.setdefault(DOMAIN, {})
+        callbacks: dict[str, Any] = domain_data.setdefault("energy_callbacks", {})
+        callbacks[entry.entry_id] = check_coro_fn
 
-        def _deactivate() -> None:
-            nonlocal active
-            active = False
+        def _remove_callback() -> None:
+            callbacks.pop(entry.entry_id, None)
 
-        entry.async_on_unload(_deactivate)
+        entry.async_on_unload(_remove_callback)
 
-        async def _on_energy_updated() -> None:
-            if not active or entry.state is not ConfigEntryState.LOADED:
-                return
-            await check_coro_fn()
+        if not domain_data.get("energy_listener_registered"):
+            async def _on_energy_updated() -> None:
+                for cb in list(callbacks.values()):
+                    await cb()
 
-        manager.async_listen_updates(_on_energy_updated)
+            manager.async_listen_updates(_on_energy_updated)
+            domain_data["energy_listener_registered"] = True
     except Exception:  # pragma: no cover - defensive against HA internal changes
         _LOGGER.debug("Could not subscribe to Energy Dashboard updates", exc_info=True)
 

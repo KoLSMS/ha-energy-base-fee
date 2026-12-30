@@ -211,7 +211,7 @@ def test_entities_in_different_entries_do_not_count_as_paired() -> None:
 
 
 def test_subscribe_energy_updates_uses_async_callback_and_safe_unload() -> None:
-    """Verify async_listen_updates receives a coroutine function and None is not registered on unload."""
+    """Verify async_listen_updates is registered once per hass and callbacks are cleaned on unload."""
     registered: list = []
     unload_callbacks: list = []
     calls = 0
@@ -222,7 +222,9 @@ def test_subscribe_energy_updates_uses_async_callback_and_safe_unload() -> None:
             registered.append(listener)
             return None
 
+    fake_hass = SimpleNamespace(data={})
     fake_entry = SimpleNamespace(
+        entry_id="entry_1",
         state=ConfigEntryState.LOADED,
         async_on_unload=lambda cb: unload_callbacks.append(cb),
     )
@@ -239,17 +241,19 @@ def test_subscribe_energy_updates_uses_async_callback_and_safe_unload() -> None:
             "homeassistant.components.energy.data.async_get_manager",
             fake_get_manager,
         ):
-            await _async_subscribe_energy_updates(object(), fake_entry, fake_check)
+            await _async_subscribe_energy_updates(fake_hass, fake_entry, fake_check)
+            # Simulate entry reload: must NOT register a second listener on EnergyManager
+            await _async_subscribe_energy_updates(fake_hass, fake_entry, fake_check)
 
         assert len(registered) == 1
-        assert len(unload_callbacks) == 1
-        assert callable(unload_callbacks[0])
+        assert len(unload_callbacks) == 2
+        assert all(callable(cb) for cb in unload_callbacks)
 
         await registered[0]()
         assert calls == 1
 
-        # Simulate entry unload: listener becomes a no-op
-        unload_callbacks[0]()
+        # Simulate entry unload: callback is removed from registry
+        unload_callbacks[-1]()
         await registered[0]()
         assert calls == 1
 
