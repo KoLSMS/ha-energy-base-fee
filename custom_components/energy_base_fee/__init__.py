@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, time, timedelta
 import logging
+from typing import Any
 
 import voluptuous as vol
 
@@ -274,21 +275,59 @@ def _collect_strings(obj: object, out: set[str]) -> None:
             _collect_strings(item, out)
 
 
-async def _async_is_configured_in_energy_dashboard(
-    hass: HomeAssistant, energy_entity: str | None, cost_entity: str | None
-) -> bool | None:
-    """Return True if both entities are in Energy Dashboard prefs, False if not, None if unknown."""
+def analyze_energy_dashboard_prefs(
+    prefs: dict[str, Any] | None,
+    energy_entity: str,
+    cost_entity: str,
+    resource: str,
+) -> tuple[bool, bool]:
+    """Check Energy Dashboard prefs (v1 `energy_sources` and v2 `sources` / `fixed_costs`).
+
+    Returns ``(is_configured, has_native_fixed_cost)``.
+    """
+    if not isinstance(prefs, dict):
+        return False, False
+
+    strings: set[str] = set()
+    if "sources" in prefs:
+        for src in prefs.get("sources") or []:
+            if not isinstance(src, dict):
+                continue
+            src_resource = src.get("resource")
+            src_type = src.get("type")
+            # Intentionally ignore v2 heat & home consumption sources for now.
+            if src_resource == "heat" or (
+                src_resource == "electricity" and src_type == "home"
+            ):
+                continue
+            _collect_strings(src, strings)
+    else:
+        _collect_strings(prefs.get("energy_sources", []), strings)
+
+    is_configured = energy_entity in strings and cost_entity in strings
+    has_native_fixed_cost = any(
+        isinstance(fc, dict) and fc.get("resource") == resource
+        for fc in (prefs.get("fixed_costs") or [])
+    )
+    return is_configured, has_native_fixed_cost
+
+
+async def _async_inspect_energy_dashboard(
+    hass: HomeAssistant,
+    energy_entity: str | None,
+    cost_entity: str | None,
+    resource: str,
+) -> tuple[bool, bool] | None:
+    """Inspect Energy Dashboard preferences, returning None if unavailable."""
     if not energy_entity or not cost_entity:
         return None
     try:
         from homeassistant.components.energy.data import async_get_manager
 
         manager = await async_get_manager(hass)
-        if manager.data is None:
-            return False
-        strings: set[str] = set()
-        _collect_strings(manager.data.get("energy_sources", []), strings)
-        return energy_entity in strings and cost_entity in strings
+        return analyze_energy_dashboard_prefs(
+            manager.data, energy_entity, cost_entity, resource
+        )
     except Exception:  # pragma: no cover - defensive against HA internal changes
         _LOGGER.debug("Could not inspect Energy Dashboard preferences", exc_info=True)
         return None
@@ -297,7 +336,7 @@ async def _async_is_configured_in_energy_dashboard(
 async def _async_remind_if_missing_in_energy_dashboard(
     hass: HomeAssistant, entry: BaseFeeConfigEntry
 ) -> None:
-    """Notify if the entry's entities are not yet linked in the Energy Dashboard."""
+    """Notify if entities are missing in Energy Dashboard or native fixed_costs overlap."""
     registry = er.async_get(hass)
     energy_entity = registry.async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_energy"
@@ -305,18 +344,67 @@ async def _async_remind_if_missing_in_energy_dashboard(
     cost_entity = registry.async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_cost"
     )
-    notification_id = f"{DOMAIN}_setup_{entry.entry_id}"
+    resource = entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+    setup_notif_id = f"{DOMAIN}_setup_{entry.entry_id}"
+    dup_notif_id = f"{DOMAIN}_duplicate_fixed_cost_{entry.entry_id}"
 
-    configured = await _async_is_configured_in_energy_dashboard(
-        hass, energy_entity, cost_entity
+    status = await _async_inspect_energy_dashboard(
+        hass, energy_entity, cost_entity, resource
     )
-    if configured is True:
-        persistent_notification.async_dismiss(hass, notification_id)
-        return
-    if configured is None:
+    if status is None:
         return
 
-    _notify_energy_dashboard_setup(hass, entry, energy_entity, cost_entity, notification_id)
+    is_configured, has_native_fixed_cost = status
+    if is_configured:
+        persistent_notification.async_dismiss(hass, setup_notif_id)
+        if has_native_fixed_cost:
+            _notify_duplicate_fixed_cost(hass, entry, resource, dup_notif_id)
+        else:
+            persistent_notification.async_dismiss(hass, dup_notif_id)
+        return
+
+    persistent_notification.async_dismiss(hass, dup_notif_id)
+    _notify_energy_dashboard_setup(
+        hass, entry, energy_entity, cost_entity, setup_notif_id
+    )
+
+
+def _notify_duplicate_fixed_cost(
+    hass: HomeAssistant,
+    entry: BaseFeeConfigEntry,
+    resource: str,
+    notification_id: str,
+) -> None:
+    """Warn when native HA fixed_costs also exist for the same resource."""
+    is_de = (hass.config.language or "").lower().startswith("de")
+    if is_de:
+        resource_label = {
+            ENERGY_TYPE_ELECTRICITY: "Strom",
+            "gas": "Gas",
+            "water": "Wasser",
+        }.get(resource, resource)
+        title = f"Hinweis: Mögliche doppelte Grundgebühr ({entry.title})"
+        message = (
+            f"Im Energie-Dashboard sind für **{resource_label}** sowohl **Energy Base Fee** "
+            "als auch Home Assistants eingebaute **Fixkosten (`fixed_costs`)** eingerichtet.\n\n"
+            "Prüfe unter [Einstellungen → Dashboards → Energie](/config/energy), dass derselbe "
+            "Grundpreis nicht doppelt gezählt wird."
+        )
+    else:
+        title = f"Notice: Possible duplicate fixed cost ({entry.title})"
+        message = (
+            f"Both **Energy Base Fee** and Home Assistant's native **Fixed costs** are "
+            f"configured for **{resource}** in the Energy Dashboard.\n\n"
+            "Please check [Settings → Dashboards → Energy](/config/energy) to make sure the "
+            "same base fee is not counted twice."
+        )
+
+    persistent_notification.async_create(
+        hass,
+        message,
+        title=title,
+        notification_id=notification_id,
+    )
 
 
 def _notify_energy_dashboard_setup(

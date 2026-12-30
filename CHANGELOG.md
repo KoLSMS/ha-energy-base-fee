@@ -2,6 +2,13 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b0] - 2026-12-30
+
+### Added
+- **Home Assistant 2027.1 (`STORAGE_VERSION = 2`) compatibility:** Dual-schema Energy Dashboard adapter supporting both legacy `energy_sources` (`<= 2026.12`) and new `sources` (`>= 2027.1`), intentionally ignoring `heat` and `electricity/home` sources.
+- **Duplicate fixed-cost notice:** Warns (in DE & EN) if native Home Assistant `fixed_costs` are also configured for the same resource (`electricity`, `gas`, or `water`), and auto-dismisses once resolved.
+- **Unit tests & CI:** Added v1/v2 Energy Dashboard schema tests, updated CI to Python `3.14`, added `HA Beta / pre-release` test job, and added `concurrency` guard in `release.yml`.
+
 ## [1.1.7] - 2026-12-20
 
 ### Changed
