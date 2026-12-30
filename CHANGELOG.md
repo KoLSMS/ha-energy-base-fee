@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b2] - 2026-12-30
+
+### Fixed
+- Fixed `EnergyManager.async_listen_updates` subscription: pass an `async def` coroutine function (instead of a sync `@callback`) and do not pass its `None` return value to `entry.async_on_unload(...)`; added an unload deactivation guard and unit test.
+
 ## [1.2.0b1] - 2026-12-30
 
 ### Improved

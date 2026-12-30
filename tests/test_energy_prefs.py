@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
-from custom_components.energy_base_fee import analyze_energy_dashboard_prefs
+import asyncio
+import inspect
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from homeassistant.config_entries import ConfigEntryState
+
+from custom_components.energy_base_fee import (
+    _async_subscribe_energy_updates,
+    analyze_energy_dashboard_prefs,
+)
 
 ENERGY_ENTITY = "sensor.electricity_base_fee_energy"
 COST_ENTITY = "sensor.electricity_base_fee_cost"
@@ -198,3 +208,49 @@ def test_entities_in_different_entries_do_not_count_as_paired() -> None:
     assert analyze_energy_dashboard_prefs(
         prefs_v2_split, ENERGY_ENTITY, COST_ENTITY, "electricity"
     ) == (False, False)
+
+
+def test_subscribe_energy_updates_uses_async_callback_and_safe_unload() -> None:
+    """Verify async_listen_updates receives a coroutine function and None is not registered on unload."""
+    registered: list = []
+    unload_callbacks: list = []
+    calls = 0
+
+    class FakeEnergyManager:
+        def async_listen_updates(self, listener) -> None:
+            assert inspect.iscoroutinefunction(listener)
+            registered.append(listener)
+            return None
+
+    fake_entry = SimpleNamespace(
+        state=ConfigEntryState.LOADED,
+        async_on_unload=lambda cb: unload_callbacks.append(cb),
+    )
+
+    async def fake_check() -> None:
+        nonlocal calls
+        calls += 1
+
+    async def fake_get_manager(_hass):
+        return FakeEnergyManager()
+
+    async def run_test() -> None:
+        with patch(
+            "homeassistant.components.energy.data.async_get_manager",
+            fake_get_manager,
+        ):
+            await _async_subscribe_energy_updates(object(), fake_entry, fake_check)
+
+        assert len(registered) == 1
+        assert len(unload_callbacks) == 1
+        assert callable(unload_callbacks[0])
+
+        await registered[0]()
+        assert calls == 1
+
+        # Simulate entry unload: listener becomes a no-op
+        unload_callbacks[0]()
+        await registered[0]()
+        assert calls == 1
+
+    asyncio.run(run_test())
