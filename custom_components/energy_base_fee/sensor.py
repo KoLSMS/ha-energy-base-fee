@@ -31,6 +31,7 @@ from .const import (
     CONF_PERIODS,
     ENERGY_TYPE_ELECTRICITY,
     ENERGY_TYPE_GAS,
+    ENERGY_TYPE_HEAT,
     ENERGY_TYPE_WATER,
     signal_cost_updated,
     signal_result_updated,
@@ -95,6 +96,10 @@ class BaseFeeEnergySensor(SensorEntity):
             self._attr_device_class = SensorDeviceClass.WATER
             self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
             self._attr_icon = "mdi:water"
+        elif energy_type == ENERGY_TYPE_HEAT:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_icon = "mdi:radiator"
         else:
             self._attr_device_class = SensorDeviceClass.ENERGY
             self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR

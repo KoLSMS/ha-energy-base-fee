@@ -2,6 +2,15 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b4] - 2026-12-31
+
+### Added
+- **Heat / District heating (`heat`, `kWh`) support:** Added `heat` as a fourth energy type for Home Assistant 2027.1 (`resource: "heat"`), including Energy Dashboard linking checks, setup instructions, and translations.
+- **README comparison & timing guide:** Added a side-by-side comparison table between Home Assistant's native Fixed Costs (2027.1+) and **Energy Base Fee**, and explained the booking timing difference (`Lump sum` vs. `Pro-rata`).
+
+### Improved
+- **Differentiated duplicate `fixed_costs` notice:** Now lists the exact native Home Assistant `fixed_costs` entries (name, amount, period) found for that resource, clarifies that distinct legitimate fees can be dismissed, and suppresses repeated notifications unless the `fixed_costs` list for that resource actually changes.
+
 ## [1.2.0b3] - 2026-12-30
 
 ### Improved

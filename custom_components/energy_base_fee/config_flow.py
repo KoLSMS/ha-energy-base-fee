@@ -125,6 +125,7 @@ _DEFAULT_NAMES: dict[str, tuple[str, str]] = {
     ENERGY_TYPE_ELECTRICITY: ("Electricity Base Fee", "Strom Grundgebühr"),
     "gas": ("Gas Base Fee", "Gas Grundgebühr"),
     "water": ("Water Base Fee", "Wasser Grundgebühr"),
+    "heat": ("Heat Base Fee", "Wärme Grundgebühr"),
 }
 
 

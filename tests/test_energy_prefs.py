@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntryState
 from custom_components.energy_base_fee import (
     _async_subscribe_energy_updates,
     analyze_energy_dashboard_prefs,
+    matching_fixed_costs,
 )
 
 ENERGY_ENTITY = "sensor.electricity_base_fee_energy"
@@ -108,14 +109,14 @@ def test_v2_sources_detected_for_electricity_gas_water() -> None:
     ) == (True, False)
 
 
-def test_v2_ignores_heat_and_home_sources() -> None:
+def test_v2_supports_heat_and_ignores_home_sources() -> None:
     prefs_v2 = {
         "sources": [
             {
                 "resource": "heat",
                 "type": "meter",
-                "stat_energy_from": ENERGY_ENTITY,
-                "stat_cost": COST_ENTITY,
+                "stat_energy_from": "sensor.heat_base_fee_energy",
+                "stat_cost": "sensor.heat_base_fee_cost",
             },
             {
                 "resource": "electricity",
@@ -124,11 +125,29 @@ def test_v2_ignores_heat_and_home_sources() -> None:
                 "stat_cost": COST_ENTITY,
             },
         ],
-        "fixed_costs": [],
+        "fixed_costs": [
+            {
+                "id": "fc_heat",
+                "resource": "heat",
+                "name": "Fernwärme Grundpreis",
+                "number_amount": 25.0,
+                "entity_amount": None,
+                "period": "month",
+            }
+        ],
     }
     assert analyze_energy_dashboard_prefs(
         prefs_v2, ENERGY_ENTITY, COST_ENTITY, "electricity"
     ) == (False, False)
+    assert analyze_energy_dashboard_prefs(
+        prefs_v2,
+        "sensor.heat_base_fee_energy",
+        "sensor.heat_base_fee_cost",
+        "heat",
+    ) == (True, True)
+    matches = matching_fixed_costs(prefs_v2, "heat")
+    assert len(matches) == 1
+    assert matches[0]["name"] == "Fernwärme Grundpreis"
 
 
 def test_v2_fixed_costs_overlap_matched_by_resource() -> None:

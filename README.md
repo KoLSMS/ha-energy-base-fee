@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  Include fixed base fees (daily, monthly, or yearly) for <strong>electricity, gas, and water</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing</strong> and <strong>retroactively (backfill)</strong>.
+  Include fixed base fees (daily, monthly, or yearly) for <strong>electricity, gas, water, and heat</strong> directly in the Home Assistant <strong>energy dashboard</strong> — both <strong>ongoing</strong> and <strong>retroactively (backfill)</strong>.
 </p>
 
 > [!NOTE]
@@ -29,14 +29,24 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 - **The base fee appears as its own line item** in the Energy Dashboard and is automatically included in your total energy costs.
 
 > [!NOTE]
-> **Home Assistant native Fixed Costs vs. Energy Base Fee**  
-> If you only need a simple ongoing lump-sum fee added once at the start of each day/month/year from today onwards (and are on a Home Assistant version that includes native Fixed Costs), the built-in option may be all you need. Choose **Energy Base Fee** if you want **pro-rata hourly distribution** (no cost spike on the 1st of the month), **retroactive backfilling** for past months or years, **date-range tariff history**, or support on Home Assistant `2025.1.0+`.
+> **Home Assistant Native Fixed Costs (2027.1+) vs. Energy Base Fee**
+>
+> | Feature | HA Native Fixed Costs | Energy Base Fee |
+> |---|---|---|
+> | Ongoing lump-sum fee (daily / monthly / yearly) | ✅ | ✅ (`Lump sum` mode) |
+> | **Pro-rata hourly distribution** (no spike on the 1st) | ❌ | ✅ (`Pro-rata` mode) |
+> | **Retroactive backfill** for past months / years | ❌ | ✅ |
+> | **Tariff history** (multiple date ranges & corrections) | ❌ | ✅ |
+> | Electricity, Gas, Water & Heat (`2027.1+`) | ✅ | ✅ (`HA 2025.1.0+`) |
+>
+> **How booking timing differs:** Home Assistant's native Fixed Costs (like our `Lump sum` mode) book the entire period fee at once at `00:00` on day 1 of each cycle — which creates a visible cost spike on the 1st of the month in daily and weekly views. Our default **Pro-rata hourly** mode distributes the fee evenly across every hour of the day/month/year so daily and weekly charts stay smooth.  
+> **Avoid double counting:** Do not configure the *same* base fee in both HA's native Fixed Costs and Energy Base Fee at the same time (Energy Base Fee will show a helpful notice if it detects native `fixed_costs` for the same resource).
 
 ## Features
 
 - **Flexible billing cycles:** Configure **daily**, **monthly**, or **yearly** fixed fees per tariff period.
 - **Two booking modes:** Choose between **pro-rata hourly** (evenly distributed across every hour of the day/month/year, DST- and leap-year-aware) or **lump sum** (booked at `00:00` on the 1st of the cycle).
-- **Supports electricity, gas, and water:** Choose `electricity` (`kWh`), `gas` (`m³`), or `water` (`m³`) during setup — and rename or adjust via **Reconfigure** anytime.
+- **Supports electricity, gas, water, and heat:** Choose `electricity` (`kWh`), `gas` (`m³`), `water` (`m³`), or `heat` (`kWh`, HA `2027.1+`) during setup — and rename or adjust via **Reconfigure** anytime.
 - **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) with smart start-date suggestions.
 - **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database up to the current hour — keeping your live cost sensor in sync.
 - **Startup Energy Dashboard reminder:** Automatically checks on startup whether both sensors are linked in the Energy Dashboard and reminds you until configured.
@@ -87,7 +97,7 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 
 *Settings → Devices & services → Add integration → Energy Base Fee*
 
-1. **Energy type:** Choose `Electricity (kWh)`, `Gas (m³)`, or `Water (m³)`.
+1. **Energy type:** Choose `Electricity (kWh)`, `Gas (m³)`, `Water (m³)`, or `Heat / District heating (kWh)`.
 2. **Name & booking mode:** Adjust the pre-filled name if needed and choose between **Pro-rata hourly** and **Lump sum** (can also be changed later via **Configure** or **Reconfigure**).
 3. **Fee periods:** Choose the **Billing cycle** (`Daily`, `Monthly`, or `Yearly`), enter the base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
 4. **Add to Energy Dashboard:**
