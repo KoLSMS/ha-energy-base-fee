@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b5] - 2026-12-31
+
+### Improved
+- **README consistency:** Updated `README.md` to consistently mention `heat` (`2027.1+`) across Energy Dashboard setup steps, entity descriptions, and explanations, and documented the live Energy Dashboard & duplicate `fixed_costs` checks.
+
 ## [1.2.0b4] - 2026-12-31
 
 ### Added

@@ -49,7 +49,7 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 - **Supports electricity, gas, water, and heat:** Choose `electricity` (`kWh`), `gas` (`m³`), `water` (`m³`), or `heat` (`kWh`, HA `2027.1+`) during setup — and rename or adjust via **Reconfigure** anytime.
 - **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) with smart start-date suggestions.
 - **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database up to the current hour — keeping your live cost sensor in sync.
-- **Startup Energy Dashboard reminder:** Automatically checks on startup whether both sensors are linked in the Energy Dashboard and reminds you until configured.
+- **Live Energy Dashboard & duplicate-fee checks:** Automatically checks on startup and on live dashboard changes whether both sensors are paired in the Energy Dashboard, and warns if native Home Assistant `fixed_costs` are already configured for the same resource.
 - **English & German UI:** Automatically uses German when Home Assistant is set to German, and English for all other languages.
 
 ## Screenshots
@@ -69,11 +69,11 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 
 > [!IMPORTANT]
 > **How it appears in the Energy Dashboard**
-> Because the Energy Dashboard requires every cost statistic to be linked to an energy/gas/water source, this integration creates a virtual **0-consumption** source (`0.0 kWh` / `0.0 m³`) alongside the cumulative **Base fee costs** sensor. You add both as a separate entry in the Energy Dashboard so your consumption totals remain accurate while the fixed costs are added to your total bill.
+> Because the Energy Dashboard requires every cost statistic to be linked to an electricity/gas/water/heat source, this integration creates a virtual **0-consumption** source (`0.0 kWh` / `0.0 m³`) alongside the cumulative **Base fee costs** sensor. You add both as a separate entry in the Energy Dashboard so your consumption totals remain accurate while the fixed costs are added to your total bill.
 
 ## How it works
 
-1. Creates a virtual energy/gas/water sensor that stays at `0.0` (`kWh` or `m³`) and a cumulative monetary cost sensor (`EUR`, `USD`, …).
+1. Creates a virtual electricity/gas/water/heat sensor that stays at `0.0` (`kWh` or `m³`) and a cumulative monetary cost sensor (`EUR`, `USD`, …).
 2. Every hour at `:00:05`, the cost sensor updates automatically — either adding the exact pro-rata hourly share or booking the lump sum at the start of each cycle (`daily`, `monthly`, or `yearly`).
 3. When backfilling historic periods, it computes the hourly running total from the earliest configured fee period up to the current full hour and imports the statistics into the recorder database.
 4. The live cost sensor is automatically synced to that exact total so ongoing hourly updates continue seamlessly.
@@ -102,7 +102,7 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 3. **Fee periods:** Choose the **Billing cycle** (`Daily`, `Monthly`, or `Yearly`), enter the base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
 4. **Add to Energy Dashboard:**
    - Go to *Settings → Dashboards → Energy*.
-   - Under *Electricity grid* / *Gas consumption* / *Water consumption*, click *Add consumption*.
+   - Under *Electricity grid* / *Gas consumption* / *Water consumption* / *Heat* (`2027.1+`), click *Add consumption*.
    - Select the new **`… Energy (0-consumption)`** sensor.
    - Choose **"Use an entity tracking the total costs"** and select the **`… Base fee costs`** sensor.
 
@@ -110,7 +110,7 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 
 | Entity | Purpose |
 |---|---|
-| `sensor.…_energy_0_consumption` | Virtual `0.0` energy/gas/water source for the Energy Dashboard. |
+| `sensor.…_energy_0_consumption` | Virtual `0.0` electricity/gas/water/heat source for the Energy Dashboard. |
 | `sensor.…_base_fee_costs` | Cumulative base fee cost sensor (select under *total costs* in the Energy Dashboard). |
 | `sensor.…_current_tariff_fee` | Diagnostic sensor showing the currently active base fee. |
 | `button.…_calculate_preview` | Dry-run preview of historic base fee costs (writes nothing). |
