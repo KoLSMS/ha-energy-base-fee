@@ -31,6 +31,7 @@ from .const import (
     CONF_PERIODS,
     ENERGY_TYPE_ELECTRICITY,
     ENERGY_TYPE_GAS,
+    ENERGY_TYPE_HEAT,
     ENERGY_TYPE_WATER,
     signal_cost_updated,
     signal_result_updated,
@@ -95,6 +96,10 @@ class BaseFeeEnergySensor(SensorEntity):
             self._attr_device_class = SensorDeviceClass.WATER
             self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
             self._attr_icon = "mdi:water"
+        elif energy_type == ENERGY_TYPE_HEAT:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_icon = "mdi:radiator"
         else:
             self._attr_device_class = SensorDeviceClass.ENERGY
             self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
@@ -192,15 +197,18 @@ class BaseFeeCostSensor(RestoreSensor):
 
     @callback
     def _handle_backfill_written(self, result: BaseFeeResult) -> None:
-        """Keep live sensor state in sync after a historic backfill write."""
-        if result.rows_after_cutoff:
-            self._attr_native_value = round(
-                float(self._attr_native_value or 0.0) + result.adjustment, ROUND_DIGITS
-            )
-        else:
-            self._attr_native_value = round(
-                result.previous_sum_before_cutoff + result.adjustment, ROUND_DIGITS
-            )
+        """Keep live sensor state in sync after a historic backfill write.
+
+        When rows already exist after cutoff, async_adjust_statistics only shifts
+        recorder ``sum`` (leaving recorded ``state`` unchanged). When no rows
+        exist after cutoff, any pre-cutoff short-term offset (sum - state) is
+        subtracted so the next 5-minute compilation lands on the exact corrected
+        cumulative sum without losing the historic correction or double-counting.
+        """
+        if not result.rows_after_cutoff:
+            new_end_sum = result.previous_sum_before_cutoff + result.adjustment
+            prior_offset = float(getattr(result, "prior_short_term_offset", 0.0))
+            self._attr_native_value = round(new_end_sum - prior_offset, ROUND_DIGITS)
             self._last_booked_hour = result.cutoff - timedelta(hours=1)
         self._catch_up_hours()
         self.async_write_ha_state()

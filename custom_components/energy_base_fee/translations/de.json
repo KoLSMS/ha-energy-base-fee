@@ -120,7 +120,8 @@
       "options": {
         "electricity": "Strom (kWh)",
         "gas": "Gas (m³)",
-        "water": "Wasser (m³)"
+        "water": "Wasser (m³)",
+        "heat": "Fernwärme / Wärme (kWh)"
       }
     },
     "booking_mode": {

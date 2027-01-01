@@ -120,7 +120,8 @@
       "options": {
         "electricity": "Electricity (kWh)",
         "gas": "Gas (m³)",
-        "water": "Water (m³)"
+        "water": "Water (m³)",
+        "heat": "Heat / District heating (kWh)"
       }
     },
     "booking_mode": {

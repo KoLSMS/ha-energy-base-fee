@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, time, timedelta
 import logging
+from typing import Any
 
 import voluptuous as vol
 
@@ -35,6 +36,7 @@ from .const import (
     CONF_PERIODS,
     DOMAIN,
     ENERGY_TYPE_ELECTRICITY,
+    ENERGY_TYPE_HEAT,
     SERVICE_RUN,
     signal_cost_updated,
     signal_result_updated,
@@ -251,53 +253,164 @@ async def async_setup_entry(hass: HomeAssistant, entry: BaseFeeConfigEntry) -> b
     async def _check_energy_dashboard(_event: Event | None = None) -> None:
         await _async_remind_if_missing_in_energy_dashboard(hass, entry)
 
+    async def _register_energy_listener(_event: Event | None = None) -> None:
+        await _check_energy_dashboard()
+        await _async_subscribe_energy_updates(hass, entry, _check_energy_dashboard)
+
     if hass.is_running:
-        hass.async_create_task(_check_energy_dashboard())
+        hass.async_create_task(_register_energy_listener())
     else:
         entry.async_on_unload(
-            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _check_energy_dashboard)
+            hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STARTED, _register_energy_listener
+            )
         )
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
 
-def _collect_strings(obj: object, out: set[str]) -> None:
-    """Recursively collect all string values from nested dicts/lists."""
-    if isinstance(obj, str):
-        out.add(obj)
-    elif isinstance(obj, dict):
-        for val in obj.values():
-            _collect_strings(val, out)
-    elif isinstance(obj, list):
-        for item in obj:
-            _collect_strings(item, out)
+def _pair_matches(item: object, energy_entity: str, cost_entity: str) -> bool:
+    """Return True if a single source/flow dict links both energy and cost entities."""
+    return (
+        isinstance(item, dict)
+        and item.get("stat_energy_from") == energy_entity
+        and item.get("stat_cost") == cost_entity
+    )
 
 
-async def _async_is_configured_in_energy_dashboard(
-    hass: HomeAssistant, energy_entity: str | None, cost_entity: str | None
-) -> bool | None:
-    """Return True if both entities are in Energy Dashboard prefs, False if not, None if unknown."""
+def matching_fixed_costs(
+    prefs: dict[str, Any] | None,
+    resource: str,
+) -> list[dict[str, Any]]:
+    """Return native HA ``fixed_costs`` entries matching the given resource."""
+    if not isinstance(prefs, dict):
+        return []
+    return [
+        fc
+        for fc in (prefs.get("fixed_costs") or [])
+        if isinstance(fc, dict) and fc.get("resource") == resource
+    ]
+
+
+def analyze_energy_dashboard_prefs(
+    prefs: dict[str, Any] | None,
+    energy_entity: str,
+    cost_entity: str,
+    resource: str,
+) -> tuple[bool, bool]:
+    """Check Energy Dashboard prefs (v1 `energy_sources` and v2 `sources` / `fixed_costs`).
+
+    Ensures ``energy_entity`` and ``cost_entity`` are paired in the same source/flow
+    entry. Returns ``(is_configured, has_native_fixed_cost)``.
+    """
+    if not isinstance(prefs, dict):
+        return False, False
+
+    is_configured = False
+    if "sources" in prefs:
+        for src in prefs.get("sources") or []:
+            if not isinstance(src, dict):
+                continue
+            src_resource = src.get("resource")
+            src_type = src.get("type")
+            # Intentionally ignore v2 home consumption virtual sources.
+            if src_resource == "electricity" and src_type == "home":
+                continue
+            if _pair_matches(src, energy_entity, cost_entity):
+                is_configured = True
+                break
+    else:
+        for src in prefs.get("energy_sources") or []:
+            if not isinstance(src, dict):
+                continue
+            if _pair_matches(src, energy_entity, cost_entity):
+                is_configured = True
+                break
+            if any(
+                _pair_matches(flow, energy_entity, cost_entity)
+                for flow in (src.get("flow_from") or [])
+            ):
+                is_configured = True
+                break
+
+    has_native_fixed_cost = bool(matching_fixed_costs(prefs, resource))
+    return is_configured, has_native_fixed_cost
+
+
+async def _async_subscribe_energy_updates(
+    hass: HomeAssistant,
+    entry: BaseFeeConfigEntry,
+    check_coro_fn: Any,
+) -> None:
+    """Re-run the dashboard check whenever Energy Dashboard preferences change."""
+    try:
+        from homeassistant.components.energy.data import async_get_manager
+
+        manager = await async_get_manager(hass)
+        if not hasattr(manager, "async_listen_updates"):
+            return
+
+        domain_data = hass.data.setdefault(DOMAIN, {})
+        callbacks: dict[str, Any] = domain_data.setdefault("energy_callbacks", {})
+        callbacks[entry.entry_id] = check_coro_fn
+
+        def _remove_callback() -> None:
+            callbacks.pop(entry.entry_id, None)
+
+        entry.async_on_unload(_remove_callback)
+
+        if not domain_data.get("energy_listener_registered"):
+            async def _on_energy_updated() -> None:
+                for cb in list(callbacks.values()):
+                    await cb()
+
+            manager.async_listen_updates(_on_energy_updated)
+            domain_data["energy_listener_registered"] = True
+    except Exception:  # pragma: no cover - defensive against HA internal changes
+        _LOGGER.debug("Could not subscribe to Energy Dashboard updates", exc_info=True)
+
+
+async def _async_inspect_energy_dashboard(
+    hass: HomeAssistant,
+    energy_entity: str | None,
+    cost_entity: str | None,
+    resource: str,
+) -> tuple[bool, list[dict[str, Any]]] | None:
+    """Inspect Energy Dashboard preferences, returning None if unavailable."""
     if not energy_entity or not cost_entity:
         return None
     try:
         from homeassistant.components.energy.data import async_get_manager
 
         manager = await async_get_manager(hass)
-        if manager.data is None:
-            return False
-        strings: set[str] = set()
-        _collect_strings(manager.data.get("energy_sources", []), strings)
-        return energy_entity in strings and cost_entity in strings
+        is_configured, _ = analyze_energy_dashboard_prefs(
+            manager.data, energy_entity, cost_entity, resource
+        )
+        return is_configured, matching_fixed_costs(manager.data, resource)
     except Exception:  # pragma: no cover - defensive against HA internal changes
         _LOGGER.debug("Could not inspect Energy Dashboard preferences", exc_info=True)
         return None
 
 
+def _fixed_costs_signature(items: list[dict[str, Any]]) -> tuple[tuple[Any, ...], ...]:
+    """Build a stable comparable signature for native fixed_costs entries."""
+    return tuple(
+        (
+            fc.get("id"),
+            fc.get("name"),
+            fc.get("period"),
+            fc.get("number_amount"),
+            fc.get("entity_amount"),
+        )
+        for fc in items
+    )
+
+
 async def _async_remind_if_missing_in_energy_dashboard(
     hass: HomeAssistant, entry: BaseFeeConfigEntry
 ) -> None:
-    """Notify if the entry's entities are not yet linked in the Energy Dashboard."""
+    """Notify if entities are missing in Energy Dashboard or native fixed_costs overlap."""
     registry = er.async_get(hass)
     energy_entity = registry.async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_energy"
@@ -305,18 +418,117 @@ async def _async_remind_if_missing_in_energy_dashboard(
     cost_entity = registry.async_get_entity_id(
         "sensor", DOMAIN, f"{entry.entry_id}_cost"
     )
-    notification_id = f"{DOMAIN}_setup_{entry.entry_id}"
+    resource = entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+    setup_notif_id = f"{DOMAIN}_setup_{entry.entry_id}"
+    dup_notif_id = f"{DOMAIN}_duplicate_fixed_cost_{entry.entry_id}"
 
-    configured = await _async_is_configured_in_energy_dashboard(
-        hass, energy_entity, cost_entity
+    status = await _async_inspect_energy_dashboard(
+        hass, energy_entity, cost_entity, resource
     )
-    if configured is True:
-        persistent_notification.async_dismiss(hass, notification_id)
-        return
-    if configured is None:
+    if status is None:
         return
 
-    _notify_energy_dashboard_setup(hass, entry, energy_entity, cost_entity, notification_id)
+    is_configured, native_fixed_costs = status
+    warned_map: dict[str, Any] = hass.data.setdefault(DOMAIN, {}).setdefault(
+        "warned_fixed_costs", {}
+    )
+
+    if is_configured:
+        persistent_notification.async_dismiss(hass, setup_notif_id)
+        if native_fixed_costs:
+            sig = _fixed_costs_signature(native_fixed_costs)
+            if warned_map.get(entry.entry_id) != sig:
+                warned_map[entry.entry_id] = sig
+                _notify_duplicate_fixed_cost(
+                    hass, entry, resource, native_fixed_costs, dup_notif_id
+                )
+        else:
+            warned_map.pop(entry.entry_id, None)
+            persistent_notification.async_dismiss(hass, dup_notif_id)
+        return
+
+    warned_map.pop(entry.entry_id, None)
+    persistent_notification.async_dismiss(hass, dup_notif_id)
+    _notify_energy_dashboard_setup(
+        hass, entry, energy_entity, cost_entity, setup_notif_id
+    )
+
+
+def _format_native_fixed_cost_line(
+    fc: dict[str, Any], currency: str, is_de: bool
+) -> str:
+    """Format a single native fixed_cost dict for display in the warning."""
+    name = str(fc.get("name") or ("Unbenannt" if is_de else "Unnamed"))
+    period = str(fc.get("period") or "")
+    if is_de:
+        period_label = {"day": "Tag", "month": "Monat", "year": "Jahr"}.get(
+            period, period
+        )
+    else:
+        period_label = {"day": "day", "month": "month", "year": "year"}.get(
+            period, period
+        )
+    if fc.get("number_amount") is not None:
+        amount = f"{float(fc['number_amount']):.2f} {currency}"
+    elif fc.get("entity_amount"):
+        amount = f"`{fc['entity_amount']}`"
+    else:
+        amount = "-"
+    suffix = f" / {period_label}" if period_label else ""
+    return f"- **{name}** ({amount}{suffix})"
+
+
+def _notify_duplicate_fixed_cost(
+    hass: HomeAssistant,
+    entry: BaseFeeConfigEntry,
+    resource: str,
+    native_fixed_costs: list[dict[str, Any]],
+    notification_id: str,
+) -> None:
+    """Warn when native HA fixed_costs also exist for the same resource."""
+    is_de = (hass.config.language or "").lower().startswith("de")
+    currency = hass.config.currency
+    items_md = "\n".join(
+        _format_native_fixed_cost_line(fc, currency, is_de) for fc in native_fixed_costs
+    )
+
+    if is_de:
+        resource_label = {
+            ENERGY_TYPE_ELECTRICITY: "Strom",
+            "gas": "Gas",
+            "water": "Wasser",
+            ENERGY_TYPE_HEAT: "Wärme",
+        }.get(resource, resource)
+        title = f"Hinweis: Native Fixkosten für {resource_label} erkannt ({entry.title})"
+        message = "\n".join(
+            [
+                f"Im Energie-Dashboard sind für **{resource_label}** neben **Energy Base Fee** auch folgende native Home-Assistant-Fixkosten eingerichtet:",
+                "",
+                items_md,
+                "",
+                "Falls es sich um **denselben** Grundpreis handelt, wird er doppelt gezählt — prüfe dies ggf. unter [Einstellungen → Dashboards → Energie](/config/energy).",
+                "_Handelt es sich bewusst um eine andere Gebühr (z. B. separate Zähler- oder Wallbox-Pauschale), kannst du diesen Hinweis einfach schließen._",
+            ]
+        )
+    else:
+        title = f"Notice: Native fixed costs found for {resource} ({entry.title})"
+        message = "\n".join(
+            [
+                f"In addition to **Energy Base Fee**, the following native Home Assistant **Fixed costs** are configured for **{resource}** in the Energy Dashboard:",
+                "",
+                items_md,
+                "",
+                "If this is the **same** base fee, it will be counted twice — please check [Settings → Dashboards → Energy](/config/energy).",
+                "_If it is intentionally a different fee (e.g. a separate meter or wallbox fee), you can simply dismiss this notice._",
+            ]
+        )
+
+    persistent_notification.async_create(
+        hass,
+        message,
+        title=title,
+        notification_id=notification_id,
+    )
 
 
 def _notify_energy_dashboard_setup(
@@ -335,6 +547,7 @@ def _notify_energy_dashboard_setup(
             ENERGY_TYPE_ELECTRICITY: ("Strom → Stromnetz", "Aus dem Netz bezogene Energie"),
             "gas": ("Gas → Gasverbrauch", "Gasverbrauch"),
             "water": ("Wasser → Wasserverbrauch", "Wasserverbrauch"),
+            ENERGY_TYPE_HEAT: ("Wärme → Wärmeverbrauch", "Wärmeverbrauch"),
         }
         section, source_field = section_map.get(
             energy_type, ("Strom → Stromnetz", "Aus dem Netz bezogene Energie")
@@ -355,6 +568,7 @@ def _notify_energy_dashboard_setup(
             ENERGY_TYPE_ELECTRICITY: "Electricity grid → Add consumption",
             "gas": "Gas consumption → Add gas source",
             "water": "Water consumption → Add water source",
+            ENERGY_TYPE_HEAT: "Heat consumption → Add heat source",
         }
         section = section_map.get(energy_type, "Add consumption")
         title = f"Next step: Add {entry.title} to the Energy Dashboard"
