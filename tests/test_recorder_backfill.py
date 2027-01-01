@@ -9,8 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from homeassistant import loader
-from homeassistant.components import recorder as recorder_mod
 from homeassistant.components.recorder import get_instance
+from homeassistant.helpers.recorder import async_initialize_recorder
 from homeassistant.components.recorder.statistics import (
     get_metadata,
     statistics_during_period,
@@ -46,8 +46,7 @@ async def _setup_recorder_hass(tmp_path: Path) -> HomeAssistant:
     hass.config.currency = "EUR"
     await hass.config.async_set_time_zone("UTC")
     loader.async_setup(hass)
-    if hasattr(recorder_mod, "async_initialize_recorder"):
-        recorder_mod.async_initialize_recorder(hass)
+    async_initialize_recorder(hass)
 
     db_url = f"sqlite:///{tmp_path / 'home-assistant_v2.db'}"
     ok = await async_setup_component(hass, "recorder", {"recorder": {"db_url": db_url}})
