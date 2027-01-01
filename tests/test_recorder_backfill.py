@@ -602,6 +602,7 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
     async def run() -> None:
         hass = await _setup_recorder_hass(tmp_path)
         try:
+            assert await async_setup_component(hass, "sensor", {}) is True
             stat_id = "sensor.test_live_compile_base_fee_costs"
             day1_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
             cutoff = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
@@ -694,9 +695,10 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
             # State remains 0.20 so delta against recorded state=0.20 is 0.00
             assert cost_sensor.native_value == pytest.approx(0.20, abs=1e-4)
 
-            # Trigger real Home Assistant 5-minute statistics compilation at cutoff + 5min
+            # Trigger real Home Assistant 5-minute statistics compilation at cutoff + 10min
+            await _async_flush_recorder(hass, instance)
             instance.queue_task(
-                StatisticsTask(cutoff + timedelta(minutes=5), False)
+                StatisticsTask(cutoff + timedelta(minutes=10), False)
             )
             await _async_flush_recorder(hass, instance)
 
