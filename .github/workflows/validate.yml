@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: pip install pytest homeassistant
+      - run: pip install pytest homeassistant sqlalchemy fnvhash psutil-home-assistant
       - run: python -c "import homeassistant.const as c; print('Home Assistant:', c.__version__)"
       - run: python -m pytest tests
 
@@ -55,6 +55,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: pip install pytest && pip install --pre --upgrade homeassistant
+      - run: pip install pytest sqlalchemy fnvhash psutil-home-assistant && pip install --pre --upgrade homeassistant
       - run: python -c "import homeassistant.const as c; print('Home Assistant (pre):', c.__version__)"
       - run: python -m pytest tests

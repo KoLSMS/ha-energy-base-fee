@@ -203,6 +203,11 @@ def _build_cost_metadata(hass: HomeAssistant, statistic_id: str, unit: str) -> S
         "statistic_id": statistic_id,
         "unit_of_measurement": unit,
     }
+    meta_keys = getattr(StatisticMetaData, "__required_keys__", frozenset()) | getattr(
+        StatisticMetaData, "__optional_keys__", frozenset()
+    )
+    if not meta_keys or "unit_class" in meta_keys:
+        kwargs["unit_class"] = None
     try:
         from homeassistant.components.recorder.models import StatisticMeanType
 
