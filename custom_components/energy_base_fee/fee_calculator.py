@@ -18,6 +18,7 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -36,6 +37,8 @@ _LOGGER = logging.getLogger(__name__)
 
 EPOCH = datetime(2000, 1, 1, tzinfo=dt_util.UTC)
 ROUND_DIGITS = 6
+RECOVERY_STORAGE_KEY = "energy_base_fee.recovery"
+RECOVERY_STORAGE_VERSION = 1
 
 
 class BaseFeeError(HomeAssistantError):
@@ -280,6 +283,76 @@ async def _async_flush_recorder(hass: HomeAssistant, instance: Any) -> None:
         await hass.async_add_executor_job(instance.block_till_done)
 
 
+async def _async_load_recovery(
+    hass: HomeAssistant, cost_statistic: str
+) -> dict[str, Any] | None:
+    """Load any pending recovery state for ``cost_statistic``."""
+    store: Store[dict[str, Any]] = Store(
+        hass, RECOVERY_STORAGE_VERSION, RECOVERY_STORAGE_KEY
+    )
+    data = await store.async_load()
+    if not isinstance(data, dict):
+        return None
+    entry = data.get(cost_statistic)
+    return entry if isinstance(entry, dict) else None
+
+
+async def _async_save_recovery(
+    hass: HomeAssistant, cost_statistic: str, payload: dict[str, Any] | None
+) -> None:
+    """Persist or clear pending recovery state for ``cost_statistic``."""
+    store: Store[dict[str, Any]] = Store(
+        hass, RECOVERY_STORAGE_VERSION, RECOVERY_STORAGE_KEY
+    )
+    data = await store.async_load()
+    if not isinstance(data, dict):
+        data = {}
+    if payload is None:
+        if cost_statistic not in data:
+            return
+        data.pop(cost_statistic, None)
+    else:
+        data[cost_statistic] = payload
+    await store.async_save(data)
+
+
+def _verify_window_rows(
+    expected: list[tuple[datetime, float]],
+    actual: list[tuple[datetime, float]],
+    cost_statistic: str,
+) -> None:
+    """Verify every imported (timestamp, sum) row in the backfill window."""
+    if len(actual) != len(expected):
+        raise BaseFeeError(
+            f"Recorder import verification failed for {cost_statistic}: "
+            f"expected {len(expected)} rows, got {len(actual)}."
+        )
+    for (exp_dt, exp_sum), (act_dt, act_sum) in zip(expected, actual, strict=True):
+        if act_dt != exp_dt or abs(act_sum - exp_sum) > 1e-3:
+            raise BaseFeeError(
+                f"Recorder import verification failed for {cost_statistic} at "
+                f"{exp_dt.isoformat()}: expected {exp_sum:.6f}, got {act_sum:.6f} "
+                f"(at {act_dt.isoformat()})."
+            )
+
+
+def _verify_after_rows(
+    expected_rows: list[tuple[datetime, float]],
+    actual_rows: list[tuple[datetime, float]],
+    cost_statistic: str,
+    period: str,
+) -> None:
+    """Verify every subsequent (timestamp, sum) row after cutoff."""
+    actual_by_dt = dict(actual_rows)
+    for exp_dt, exp_sum in expected_rows:
+        act_sum = actual_by_dt.get(exp_dt)
+        if act_sum is None or abs(act_sum - exp_sum) > 1e-3:
+            raise BaseFeeError(
+                f"Recorder offset verification failed ({period}) for {cost_statistic} "
+                f"at {exp_dt.isoformat()}: expected {exp_sum:.6f}, got {act_sum}."
+            )
+
+
 async def async_backfill_base_fee(
     hass: HomeAssistant,
     *,
@@ -344,17 +417,50 @@ async def async_backfill_base_fee(
     after_hour = await _async_sums(
         hass, cost_statistic, cutoff_bound, future_end, period="hour"
     )
-    after_short_term: list[tuple[datetime, float]] = []
-    if not after_hour:
-        after_short_term = await _async_sums(
-            hass, cost_statistic, cutoff_bound, future_end, period="5minute"
-        )
-    after_reference = after_hour or after_short_term
-    after_period = "hour" if after_hour else "5minute"
-    result.rows_after_cutoff = bool(after_reference)
+    after_short_term = await _async_sums(
+        hass, cost_statistic, cutoff_bound, future_end, period="5minute"
+    )
+    result.rows_after_cutoff = bool(after_hour or after_short_term)
     result.adjustment = round(
         cumulative - result.previous_sum_before_cutoff, ROUND_DIGITS
     )
+
+    pending_recovery = await _async_load_recovery(hass, cost_statistic)
+    expected_after_hour: list[tuple[datetime, float]] = []
+    expected_after_short: list[tuple[datetime, float]] = []
+    effective_adjustment = result.adjustment
+
+    if (
+        pending_recovery is not None
+        and pending_recovery.get("cutoff") == cutoff_bound.isoformat()
+    ):
+        expected_after_hour = [
+            (datetime.fromisoformat(ts), float(val))
+            for ts, val in pending_recovery.get("hour", [])
+        ]
+        expected_after_short = [
+            (datetime.fromisoformat(ts), float(val))
+            for ts, val in pending_recovery.get("5minute", [])
+        ]
+        ref_pairs = expected_after_hour or expected_after_short
+        actual_ref_list = after_hour or after_short_term
+        if ref_pairs and actual_ref_list:
+            actual_map = dict(actual_ref_list)
+            ref_dt, ref_expected = ref_pairs[0]
+            if ref_dt in actual_map:
+                effective_adjustment = round(
+                    ref_expected - actual_map[ref_dt], ROUND_DIGITS
+                )
+                result.adjustment = effective_adjustment
+    else:
+        expected_after_hour = [
+            (dt_val, round(old_sum + result.adjustment, ROUND_DIGITS))
+            for dt_val, old_sum in after_hour
+        ]
+        expected_after_short = [
+            (dt_val, round(old_sum + result.adjustment, ROUND_DIGITS))
+            for dt_val, old_sum in after_short_term
+        ]
 
     if dry_run:
         return result
@@ -367,50 +473,58 @@ async def async_backfill_base_fee(
 
     instance = get_instance(hass)
 
+    if result.rows_after_cutoff and abs(effective_adjustment) > 1e-6:
+        await _async_save_recovery(
+            hass,
+            cost_statistic,
+            {
+                "cutoff": cutoff_bound.isoformat(),
+                "hour": [
+                    [dt_val.isoformat(), exp_val]
+                    for dt_val, exp_val in expected_after_hour
+                ],
+                "5minute": [
+                    [dt_val.isoformat(), exp_val]
+                    for dt_val, exp_val in expected_after_short
+                ],
+            },
+        )
+
+    expected_window = sorted(new_sums.items())
     statistics: list[StatisticData] = [
         {"start": row_start, "sum": value, "state": value}
-        for row_start, value in sorted(new_sums.items())
+        for row_start, value in expected_window
     ]
     async_import_statistics(hass, cost_meta, statistics)
     await _async_flush_recorder(hass, instance)
 
-    expected_end_sum = round(cumulative, ROUND_DIGITS)
     verified_in_window = await _async_sums(
-        hass, cost_statistic, start_bound, cutoff_bound
+        hass, cost_statistic, start_bound, cutoff_bound, period="hour"
     )
-    if (
-        not verified_in_window
-        or abs(verified_in_window[-1][1] - expected_end_sum) > 1e-3
-    ):
-        actual_end = verified_in_window[-1][1] if verified_in_window else None
-        raise BaseFeeError(
-            f"Recorder import verification failed for {cost_statistic}: "
-            f"expected {expected_end_sum:.6f}, got {actual_end}."
-        )
+    _verify_window_rows(expected_window, verified_in_window, cost_statistic)
 
-    if result.rows_after_cutoff and result.adjustment != 0:
+    if result.rows_after_cutoff and abs(effective_adjustment) > 1e-6:
         instance.async_adjust_statistics(
-            cost_statistic, cutoff_bound, result.adjustment, resolved_unit
+            cost_statistic, cutoff_bound, effective_adjustment, resolved_unit
         )
         await _async_flush_recorder(hass, instance)
 
-        ref_dt, ref_old_sum = after_reference[0]
-        expected_ref_sum = round(ref_old_sum + result.adjustment, ROUND_DIGITS)
-        verified_after = await _async_sums(
-            hass,
-            cost_statistic,
-            ref_dt,
-            ref_dt + timedelta(hours=1),
-            period=after_period,
-        )
-        actual_ref = next(
-            (val for dt_val, val in verified_after if dt_val == ref_dt), None
-        )
-        if actual_ref is None or abs(actual_ref - expected_ref_sum) > 1e-3:
-            raise BaseFeeError(
-                f"Recorder offset verification failed for {cost_statistic} at "
-                f"{ref_dt.isoformat()}: expected {expected_ref_sum:.6f}, got {actual_ref}."
+        if expected_after_hour:
+            verified_after_hour = await _async_sums(
+                hass, cost_statistic, cutoff_bound, future_end, period="hour"
             )
+            _verify_after_rows(
+                expected_after_hour, verified_after_hour, cost_statistic, "hour"
+            )
+        if expected_after_short:
+            verified_after_short = await _async_sums(
+                hass, cost_statistic, cutoff_bound, future_end, period="5minute"
+            )
+            _verify_after_rows(
+                expected_after_short, verified_after_short, cost_statistic, "5minute"
+            )
+
+    await _async_save_recovery(hass, cost_statistic, None)
 
     _LOGGER.info(
         "Backfilled %s hours (%.2f %s) into %s, adjusted later rows by %.2f",

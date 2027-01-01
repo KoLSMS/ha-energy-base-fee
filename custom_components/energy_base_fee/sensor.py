@@ -197,12 +197,14 @@ class BaseFeeCostSensor(RestoreSensor):
 
     @callback
     def _handle_backfill_written(self, result: BaseFeeResult) -> None:
-        """Keep live sensor state in sync after a historic backfill write."""
-        if result.rows_after_cutoff:
-            self._attr_native_value = round(
-                float(self._attr_native_value or 0.0) + result.adjustment, ROUND_DIGITS
-            )
-        else:
+        """Keep live sensor state in sync after a historic backfill write.
+
+        When rows already exist after cutoff, async_adjust_statistics only shifts
+        recorder ``sum`` (leaving recorded ``state`` unchanged). Shifting
+        ``native_value`` here as well would cause SensorStateClass.TOTAL to
+        double-count the adjustment on the next 5-minute statistics compilation.
+        """
+        if not result.rows_after_cutoff:
             self._attr_native_value = round(
                 result.previous_sum_before_cutoff + result.adjustment, ROUND_DIGITS
             )
