@@ -1578,3 +1578,122 @@ def test_recorder_concurrent_same_statistic_serialized(tmp_path: Path) -> None:
             await hass.async_stop()
 
     asyncio.run(run())
+
+
+def test_recorder_recovery_aborts_cleanly_if_short_term_purged(
+    tmp_path: Path,
+) -> None:
+    """If short-term rows recorded in pending recovery were purged, abort before touching DB."""
+
+    async def run() -> None:
+        from sqlalchemy import delete
+
+        stat_id = "sensor.test_purged_short_term_recovery_costs"
+        day1_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
+        cutoff = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+
+        hass = await _setup_recorder_hass(tmp_path)
+        try:
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=cutoff,
+                periods=[
+                    FeePeriod(
+                        start=day1_start.date(),
+                        end=None,
+                        monthly_fee=0.0,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    )
+                ],
+                dry_run=False,
+            )
+
+            instance = get_instance(hass)
+            meta_map = await instance.async_add_executor_job(
+                partial(get_metadata, hass, statistic_ids={stat_id})
+            )
+            meta_id = meta_map[stat_id][0]
+
+            def _insert_short_term() -> None:
+                with session_scope(hass=hass) as session:
+                    session.add(
+                        StatisticsShortTerm(
+                            metadata_id=meta_id,
+                            start_ts=cutoff.timestamp(),
+                            state=0.10,
+                            sum=0.10,
+                        )
+                    )
+
+            await instance.async_add_executor_job(_insert_short_term)
+            await _async_flush_recorder(hass, instance)
+
+            with (
+                patch.object(instance, "async_adjust_statistics", return_value=None),
+                pytest.raises(BaseFeeError, match="offset verification failed"),
+            ):
+                await async_backfill_base_fee(
+                    hass,
+                    cost_statistic=stat_id,
+                    start=day1_start,
+                    cutoff=cutoff,
+                    periods=[
+                        FeePeriod(
+                            start=day1_start.date(),
+                            end=None,
+                            monthly_fee=1.00,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    dry_run=False,
+                )
+
+            # Simulate recorder purging short-term statistics after 10+ days
+            def _purge_short_term() -> None:
+                with session_scope(hass=hass) as session:
+                    session.execute(
+                        delete(StatisticsShortTerm).where(
+                            StatisticsShortTerm.metadata_id == meta_id
+                        )
+                    )
+
+            await instance.async_add_executor_job(_purge_short_term)
+            await _async_flush_recorder(hass, instance)
+
+            # Retry with changed tariff must abort BEFORE writing/adjusting anything
+            with pytest.raises(BaseFeeError, match="purged before recovery completed"):
+                await async_backfill_base_fee(
+                    hass,
+                    cost_statistic=stat_id,
+                    start=day1_start,
+                    cutoff=cutoff,
+                    periods=[
+                        FeePeriod(
+                            start=day1_start.date(),
+                            end=None,
+                            monthly_fee=2.00,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    dry_run=False,
+                )
+
+            # Day 1 must remain at 1.00 EUR (not overwritten to 2.00 EUR on abort)
+            stats = await instance.async_add_executor_job(
+                statistics_during_period,
+                hass,
+                day1_start,
+                cutoff,
+                {stat_id},
+                "hour",
+                None,
+                {"sum"},
+            )
+            rows = sorted(stats[stat_id], key=lambda r: r["start"])
+            assert rows[-1]["sum"] == pytest.approx(1.00, abs=1e-4)
+        finally:
+            await hass.async_stop()
+
+    asyncio.run(run())

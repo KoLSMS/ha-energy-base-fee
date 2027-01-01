@@ -439,6 +439,14 @@ async def _async_complete_pending_recovery(
     actual_short = await _async_sums(
         hass, cost_statistic, old_cutoff, future_end, period="5minute"
     )
+    actual_short_map = dict(actual_short)
+    if expected_short and any(
+        dt_val not in actual_short_map for dt_val, _ in expected_short
+    ):
+        raise BaseFeeError(
+            f"Pending recovery for {cost_statistic} aborted: short-term statistics "
+            f"after {old_cutoff.isoformat()} were purged before recovery completed."
+        )
     ref_pairs = expected_hour or expected_short
     actual_ref_list = actual_hour or actual_short
     missing_delta = 0.0
@@ -615,6 +623,14 @@ async def async_backfill_base_fee(
 
         if dry_run:
             return result
+
+        if pending_recovery is not None and expected_after_short:
+            actual_short_map = dict(after_short_term)
+            if any(dt_val not in actual_short_map for dt_val, _ in expected_after_short):
+                raise BaseFeeError(
+                    f"Pending recovery for {cost_statistic} aborted: short-term statistics "
+                    f"after {cutoff_bound.isoformat()} were purged before recovery completed."
+                )
 
         if result.hours_without_fee > 0:
             raise BaseFeeError(
