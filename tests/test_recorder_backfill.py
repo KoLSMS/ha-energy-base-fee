@@ -17,6 +17,7 @@ from homeassistant.components.recorder.statistics import (
     get_metadata,
     statistics_during_period,
 )
+from homeassistant.components.recorder.tasks import StatisticsTask
 from homeassistant.components.recorder.util import session_scope
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
@@ -694,8 +695,8 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
             assert cost_sensor.native_value == pytest.approx(0.20, abs=1e-4)
 
             # Trigger real Home Assistant 5-minute statistics compilation at cutoff + 5min
-            await instance.async_add_executor_job(
-                instance.do_adhoc_statistics, cutoff + timedelta(minutes=5)
+            instance.queue_task(
+                StatisticsTask(cutoff + timedelta(minutes=5), False)
             )
             await _async_flush_recorder(hass, instance)
 
