@@ -204,7 +204,9 @@ class BaseFeeCostSensor(RestoreSensor):
         ``native_value`` here as well would cause SensorStateClass.TOTAL to
         double-count the adjustment on the next 5-minute statistics compilation.
         """
-        if not result.rows_after_cutoff:
+        if not result.rows_after_cutoff and not getattr(
+            result, "has_short_term_stats", False
+        ):
             self._attr_native_value = round(
                 result.previous_sum_before_cutoff + result.adjustment, ROUND_DIGITS
             )
