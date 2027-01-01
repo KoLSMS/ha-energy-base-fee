@@ -21,7 +21,7 @@
 
 ## Why?
 
-Home Assistant's Energy Dashboard has historically calculated energy costs solely from consumption (`kWh` or `m³`) multiplied by a unit price. Even with Home Assistant's upcoming native **Fixed costs** feature (which books a lump sum once at the start of each period from the time you set it up), there is still no built-in way to **backfill historic months**, **recalculate past tariff changes**, or **distribute fees evenly (pro-rata)** across days and hours.
+Home Assistant's Energy Dashboard has historically calculated energy costs solely from consumption (`kWh` or `m³`) multiplied by a unit price. Even with Home Assistant's native **Fixed costs** feature (`2027.1+`, which books a lump sum once at the start of each period from the time you set it up), there is still no built-in way to **backfill historic months**, **recalculate past tariff changes**, or **distribute fees evenly (pro-rata)** across days and hours.
 
 **Energy Base Fee** closes this gap without touching your existing kWh/m³ price configuration:
 
@@ -48,8 +48,8 @@ Home Assistant's Energy Dashboard has historically calculated energy costs solel
 - **Two booking modes:** Choose between **pro-rata hourly** (evenly distributed across every hour of the day/month/year, DST- and leap-year-aware) or **lump sum** (booked at `00:00` on the 1st of the cycle).
 - **Supports electricity, gas, water, and heat:** Choose `electricity` (`kWh`), `gas` (`m³`), `water` (`m³`), or `heat` (`kWh`, HA `2027.1+`) during setup — and rename or adjust via **Reconfigure** anytime.
 - **Multiple fee periods:** Define as many date-range tariffs as you need (e.g. old contract in 2025, new contract in 2026) with smart start-date suggestions.
-- **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database up to the current hour — keeping your live cost sensor in sync.
-- **Live Energy Dashboard & duplicate-fee checks:** Automatically checks on startup and on live dashboard changes whether both sensors are paired in the Energy Dashboard, and warns if native Home Assistant `fixed_costs` are already configured for the same resource.
+- **Retroactive backfill:** Calculate a safe dry-run preview first, then write historic hourly base fee statistics into the recorder database up to the current hour — with row-by-row verification, crash-safe recovery, and live cost sensor sync.
+- **Live Energy Dashboard & duplicate-fee checks:** Automatically checks on startup and on live dashboard changes whether both sensors are paired in the Energy Dashboard, and shows a dismissable notice listing any native Home Assistant `fixed_costs` configured for the same resource.
 - **English & German UI:** Automatically uses German when Home Assistant is set to German, and English for all other languages.
 
 ## Screenshots

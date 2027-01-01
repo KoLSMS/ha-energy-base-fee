@@ -2,6 +2,20 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- **Home Assistant 2027.1+ Energy Dashboard (`v2`) compatibility:** Dual-schema support for both legacy `v1` (`energy_sources`) and `v2` (`sources` + `fixed_costs`) preferences while preserving `HA 2025.1.0+` compatibility.
+- **Heat / District heating (`heat`, `kWh`) support:** Added `heat` as a fourth energy type (`resource: "heat"`), including Energy Dashboard linking checks, setup instructions, and translations.
+- **Live Energy Dashboard & duplicate `fixed_costs` checks:** Subscribes to live `EnergyManager` updates cleanly (with proper unload/reload cleanup) and shows a differentiated, dismissable notice listing native `fixed_costs` entries for the same resource.
+- **README comparison & timing guide:** Side-by-side comparison between Home Assistant Native Fixed Costs (`2027.1+`) and **Energy Base Fee**, plus `Lump sum` vs. `Pro-rata` timing explanation.
+- **Real SQLite Recorder regression suite:** Verified end-to-end against both Home Assistant `2026.12.4` and `2027.1.0b0` on Python `3.14`.
+
+### Fixed
+- **Recorder `unit_class` & immediate commit:** Set `unit_class: None` in `_build_cost_metadata` and queue `CommitTask` before `async_block_till_done`.
+- **Short-term (`5minute`) statistics & rollover continuity:** Adjust `5minute` rows after cutoff even without hourly rows, preserve `prior_short_term_offset` across hour rollovers, and prevent `SensorStateClass.TOTAL` double-counting.
+- **Crash-safe, idempotent recovery & row-by-row verification:** Per-statistic `Store` recovery under an `asyncio.Lock` (surviving restarts, tariff changes, and cutoff rollovers), full window/follow-up verification, and clean abort if referenced short-term rows were purged.
+
 ## [1.2.0b6] - 2027-01-01
 
 ### Fixed
