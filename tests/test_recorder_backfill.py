@@ -1117,7 +1117,7 @@ def test_recorder_parallel_recovery_different_entries_do_not_overwrite(
 def test_recorder_next_5min_compilation_after_hour_rollover_no_rows_after_cutoff(
     tmp_path: Path,
 ) -> None:
-    """When rows_after_cutoff=False but short-term stats exist before cutoff, no double-count on rollover."""
+    """After hour rollover with no rows after cutoff, compilation builds on corrected 1.00 EUR without double-count."""
 
     async def run() -> None:
         hass = await _setup_recorder_hass(tmp_path)
@@ -1190,6 +1190,144 @@ def test_recorder_next_5min_compilation_after_hour_rollover_no_rows_after_cutoff
             )
             cost_sensor = BaseFeeCostSensor(hass, entry)
             cost_sensor._attr_native_value = 0.20
+            cost_sensor._last_booked_hour = cutoff - timedelta(hours=1)
+            cost_sensor.async_write_ha_state = lambda: hass.states.async_set(
+                stat_id,
+                str(cost_sensor.native_value),
+                {
+                    "state_class": "total",
+                    "unit_of_measurement": "EUR",
+                    "device_class": "monetary",
+                },
+            )
+
+            res = await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=cutoff,
+                periods=periods,
+                dry_run=False,
+            )
+            assert res.rows_after_cutoff is False
+            assert res.prior_short_term_offset == pytest.approx(0.0, abs=1e-4)
+
+            expected_new_hour_fee = periods[-1].monthly_fee / 24.0
+            with patch.object(
+                dt_util, "utcnow", return_value=slot_start + timedelta(seconds=5)
+            ):
+                cost_sensor._handle_backfill_written(res)
+
+            expected_after_rollover = 1.00 + (
+                expected_new_hour_fee if cutoff == hour_now else 2 * expected_new_hour_fee
+            )
+            assert cost_sensor.native_value == pytest.approx(
+                expected_after_rollover, abs=1e-3
+            )
+
+            await _async_flush_recorder(hass, instance)
+            instance.queue_task(StatisticsTask(slot_start, False))
+            instance.queue_task(
+                StatisticsTask(slot_start + timedelta(minutes=5), False)
+            )
+            await _async_flush_recorder(hass, instance)
+
+            st_after = await instance.async_add_executor_job(
+                statistics_during_period,
+                hass,
+                cutoff - timedelta(minutes=10),
+                slot_start + timedelta(minutes=10),
+                {stat_id},
+                "5minute",
+                None,
+                {"sum", "state"},
+            )
+            rows = sorted(st_after[stat_id], key=lambda r: r["start"])
+            assert len(rows) >= 2
+            # Must build on corrected 1.00 EUR + new hour fee (NOT revert to 0.20, NOT double-count)
+            assert rows[-1]["sum"] == pytest.approx(expected_after_rollover, abs=1e-3)
+        finally:
+            await hass.async_stop()
+
+    asyncio.run(run())
+
+
+def test_recorder_rollover_with_existing_short_term_offset_no_double_count(
+    tmp_path: Path,
+) -> None:
+    """When pre-cutoff short-term row already carries a prior offset (sum=1.20, state=0.20), no double-count."""
+
+    async def run() -> None:
+        hass = await _setup_recorder_hass(tmp_path)
+        try:
+            assert await async_setup_component(hass, "sensor", {}) is True
+            stat_id = "sensor.test_rollover_prior_offset_costs"
+            now = dt_util.utcnow()
+            slot_start = now.replace(
+                minute=(now.minute // 5) * 5, second=0, microsecond=0
+            )
+            hour_now = now.replace(minute=0, second=0, microsecond=0)
+            cutoff = hour_now if slot_start > hour_now else hour_now - timedelta(hours=1)
+            day1_start = cutoff - timedelta(days=1)
+
+            periods = [
+                FeePeriod(
+                    start=day1_start.date(),
+                    end=None,
+                    monthly_fee=1.20,
+                    billing_cycle=BILLING_CYCLE_DAILY,
+                )
+            ]
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=cutoff,
+                periods=periods,
+                dry_run=False,
+            )
+
+            instance = get_instance(hass)
+            meta_map = await instance.async_add_executor_job(
+                partial(get_metadata, hass, statistic_ids={stat_id})
+            )
+            meta_id = meta_map[stat_id][0]
+
+            # Pre-cutoff short-term row already has sum=1.20 (from prior +1.00 offset) and state=0.20
+            def _insert_pre_cutoff_st() -> None:
+                with session_scope(hass=hass) as session:
+                    session.add(
+                        StatisticsShortTerm(
+                            metadata_id=meta_id,
+                            start_ts=(cutoff - timedelta(minutes=5)).timestamp(),
+                            state=0.20,
+                            sum=1.20,
+                        )
+                    )
+
+            await instance.async_add_executor_job(_insert_pre_cutoff_st)
+            await _async_flush_recorder(hass, instance)
+
+            entry = SimpleNamespace(
+                entry_id="entry_rollover_offset",
+                title="Rollover Prior Offset",
+                data={CONF_ENERGY_TYPE: ENERGY_TYPE_ELECTRICITY},
+                options={},
+                runtime_data=SimpleNamespace(
+                    energy_type=ENERGY_TYPE_ELECTRICITY,
+                    periods=[
+                        FeePeriod(
+                            start=day1_start.date(),
+                            end=None,
+                            monthly_fee=0.0,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    booking_mode=BOOKING_MODE_PRO_RATA,
+                ),
+            )
+            cost_sensor = BaseFeeCostSensor(hass, entry)
+            cost_sensor._attr_native_value = 0.20
             cost_sensor._last_booked_hour = hour_now
             cost_sensor.async_write_ha_state = lambda: hass.states.async_set(
                 stat_id,
@@ -1210,10 +1348,14 @@ def test_recorder_next_5min_compilation_after_hour_rollover_no_rows_after_cutoff
                 dry_run=False,
             )
             assert res.rows_after_cutoff is False
-            assert res.has_short_term_stats is True
+            assert res.prior_short_term_offset == pytest.approx(1.00, abs=1e-4)
 
-            cost_sensor._handle_backfill_written(res)
-            # Must NOT reset native_value to 1.00 (which would add +0.80 against pre-cutoff state 0.20)
+            with patch.object(
+                dt_util, "utcnow", return_value=slot_start + timedelta(seconds=5)
+            ):
+                cost_sensor._handle_backfill_written(res)
+
+            # native_value = 1.20 - 1.00 = 0.20 -> delta against state=0.20 is 0.00 -> sum stays 1.20
             assert cost_sensor.native_value == pytest.approx(0.20, abs=1e-4)
 
             await _async_flush_recorder(hass, instance)
@@ -1235,8 +1377,203 @@ def test_recorder_next_5min_compilation_after_hour_rollover_no_rows_after_cutoff
             )
             rows = sorted(st_after[stat_id], key=lambda r: r["start"])
             assert len(rows) >= 2
-            # Sum after rollover must stay 0.20 (no spurious +0.80/+1.00 from native_value reset)
-            assert rows[-1]["sum"] == pytest.approx(0.20, abs=1e-4)
+            assert rows[-1]["sum"] == pytest.approx(1.20, abs=1e-4)
+        finally:
+            await hass.async_stop()
+
+    asyncio.run(run())
+
+
+def test_recorder_recovery_after_cutoff_hour_rollover(tmp_path: Path) -> None:
+    """Pending recovery at an older cutoff must complete cleanly when retried with a newer cutoff."""
+
+    async def run() -> None:
+        stat_id = "sensor.test_cutoff_rollover_recovery_costs"
+        day1_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
+        day2_start = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+        day3_start = datetime(2026, 12, 3, 0, 0, tzinfo=UTC)
+        day3_end = datetime(2026, 12, 4, 0, 0, tzinfo=UTC)
+
+        hass = await _setup_recorder_hass(tmp_path)
+        try:
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=day3_end,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=None,
+                        monthly_fee=0.0,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    )
+                ],
+                dry_run=False,
+            )
+
+            instance = get_instance(hass)
+            with (
+                patch.object(instance, "async_adjust_statistics", return_value=None),
+                pytest.raises(BaseFeeError, match="offset verification failed"),
+            ):
+                await async_backfill_base_fee(
+                    hass,
+                    cost_statistic=stat_id,
+                    start=day1_start,
+                    cutoff=day2_start,
+                    periods=[
+                        FeePeriod(
+                            start=date(2026, 12, 1),
+                            end=None,
+                            monthly_fee=1.00,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    dry_run=False,
+                )
+
+            # Retry after hour/day rollover with newer cutoff=day3_start and updated tariff
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=day3_start,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=date(2026, 12, 1),
+                        monthly_fee=1.00,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    ),
+                    FeePeriod(
+                        start=date(2026, 12, 2),
+                        end=None,
+                        monthly_fee=2.00,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    ),
+                ],
+                dry_run=False,
+            )
+
+            stats = await instance.async_add_executor_job(
+                statistics_during_period,
+                hass,
+                day1_start,
+                day3_end + timedelta(hours=1),
+                {stat_id},
+                "hour",
+                None,
+                {"sum"},
+            )
+            rows = sorted(stats[stat_id], key=lambda r: r["start"])
+            assert rows[23]["sum"] == pytest.approx(1.00, abs=1e-4)
+            assert rows[47]["sum"] == pytest.approx(3.00, abs=1e-4)
+            assert rows[-1]["sum"] == pytest.approx(3.00, abs=1e-4)
+
+            # Repeating identical run remains idempotent
+            res_repeat = await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=day3_start,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=date(2026, 12, 1),
+                        monthly_fee=1.00,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    ),
+                    FeePeriod(
+                        start=date(2026, 12, 2),
+                        end=None,
+                        monthly_fee=2.00,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    ),
+                ],
+                dry_run=False,
+            )
+            assert res_repeat.adjustment == pytest.approx(0.0, abs=1e-6)
+        finally:
+            await hass.async_stop()
+
+    asyncio.run(run())
+
+
+def test_recorder_concurrent_same_statistic_serialized(tmp_path: Path) -> None:
+    """Concurrent backfill calls for the same statistic must serialize cleanly under the lock."""
+
+    async def run() -> None:
+        stat_id = "sensor.test_concurrent_same_stat_costs"
+        day1_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
+        day2_start = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+        day2_end = datetime(2026, 12, 3, 0, 0, tzinfo=UTC)
+
+        hass = await _setup_recorder_hass(tmp_path)
+        try:
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=day2_end,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=None,
+                        monthly_fee=0.0,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    )
+                ],
+                dry_run=False,
+            )
+
+            await asyncio.gather(
+                async_backfill_base_fee(
+                    hass,
+                    cost_statistic=stat_id,
+                    start=day1_start,
+                    cutoff=day2_start,
+                    periods=[
+                        FeePeriod(
+                            start=date(2026, 12, 1),
+                            end=None,
+                            monthly_fee=1.00,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    dry_run=False,
+                ),
+                async_backfill_base_fee(
+                    hass,
+                    cost_statistic=stat_id,
+                    start=day1_start,
+                    cutoff=day2_start,
+                    periods=[
+                        FeePeriod(
+                            start=date(2026, 12, 1),
+                            end=None,
+                            monthly_fee=1.00,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    dry_run=False,
+                ),
+            )
+
+            instance = get_instance(hass)
+            stats = await instance.async_add_executor_job(
+                statistics_during_period,
+                hass,
+                day1_start,
+                day2_end + timedelta(hours=1),
+                {stat_id},
+                "hour",
+                None,
+                {"sum"},
+            )
+            rows = sorted(stats[stat_id], key=lambda r: r["start"])
+            assert rows[23]["sum"] == pytest.approx(1.00, abs=1e-4)
+            assert rows[-1]["sum"] == pytest.approx(1.00, abs=1e-4)
         finally:
             await hass.async_stop()
 

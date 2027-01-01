@@ -200,16 +200,15 @@ class BaseFeeCostSensor(RestoreSensor):
         """Keep live sensor state in sync after a historic backfill write.
 
         When rows already exist after cutoff, async_adjust_statistics only shifts
-        recorder ``sum`` (leaving recorded ``state`` unchanged). Shifting
-        ``native_value`` here as well would cause SensorStateClass.TOTAL to
-        double-count the adjustment on the next 5-minute statistics compilation.
+        recorder ``sum`` (leaving recorded ``state`` unchanged). When no rows
+        exist after cutoff, any pre-cutoff short-term offset (sum - state) is
+        subtracted so the next 5-minute compilation lands on the exact corrected
+        cumulative sum without losing the historic correction or double-counting.
         """
-        if not result.rows_after_cutoff and not getattr(
-            result, "has_short_term_stats", False
-        ):
-            self._attr_native_value = round(
-                result.previous_sum_before_cutoff + result.adjustment, ROUND_DIGITS
-            )
+        if not result.rows_after_cutoff:
+            new_end_sum = result.previous_sum_before_cutoff + result.adjustment
+            prior_offset = float(getattr(result, "prior_short_term_offset", 0.0))
+            self._attr_native_value = round(new_end_sum - prior_offset, ROUND_DIGITS)
             self._last_booked_hour = result.cutoff - timedelta(hours=1)
         self._catch_up_hours()
         self.async_write_ha_state()

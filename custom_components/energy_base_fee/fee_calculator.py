@@ -94,7 +94,7 @@ class BaseFeeResult:
     previous_sum_before_cutoff: float = 0.0
     adjustment: float = 0.0
     rows_after_cutoff: bool = False
-    has_short_term_stats: bool = False
+    prior_short_term_offset: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON serialisable representation."""
@@ -363,6 +363,111 @@ def _verify_after_rows(
             )
 
 
+async def _async_last_short_term_offset(
+    hass: HomeAssistant,
+    statistic_id: str,
+    cutoff: datetime,
+) -> float:
+    """Return (sum - state) of the latest 5-minute row before ``cutoff``, or 0.0."""
+    instance = get_instance(hass)
+    stats = await instance.async_add_executor_job(
+        statistics_during_period,
+        hass,
+        EPOCH,
+        cutoff,
+        {statistic_id},
+        "5minute",
+        None,
+        {"sum", "state"},
+    )
+    rows = stats.get(statistic_id, [])
+    if not rows:
+        return 0.0
+    rows.sort(
+        key=lambda row: (
+            dt_util.utc_from_timestamp(row["start"])
+            if isinstance(row["start"], (int, float))
+            else dt_util.as_utc(row["start"])
+        )
+    )
+    last = rows[-1]
+    last_sum = last.get("sum")
+    last_state = last.get("state")
+    if last_sum is None or last_state is None:
+        return 0.0
+    return round(float(last_sum) - float(last_state), ROUND_DIGITS)
+
+
+async def _async_complete_pending_recovery(
+    hass: HomeAssistant,
+    instance: Any,
+    cost_statistic: str,
+    resolved_unit: str,
+    pending_recovery: dict[str, Any],
+    future_end: datetime,
+) -> None:
+    """Finish and verify an interrupted recovery at its original cutoff."""
+    old_cutoff = datetime.fromisoformat(str(pending_recovery["cutoff"]))
+    baseline_previous = float(pending_recovery.get("baseline_previous_sum", 0.0))
+
+    existing_up_to_old = await _async_sums(
+        hass, cost_statistic, EPOCH, old_cutoff, period="hour"
+    )
+    old_end_sum = existing_up_to_old[-1][1] if existing_up_to_old else baseline_previous
+    total_needed = round(old_end_sum - baseline_previous, ROUND_DIGITS)
+
+    baseline_hour = [
+        (datetime.fromisoformat(ts), float(val))
+        for ts, val in pending_recovery.get("baseline_hour", [])
+    ]
+    baseline_short = [
+        (datetime.fromisoformat(ts), float(val))
+        for ts, val in pending_recovery.get("baseline_5minute", [])
+    ]
+    expected_hour = [
+        (dt_val, round(old_val + total_needed, ROUND_DIGITS))
+        for dt_val, old_val in baseline_hour
+    ]
+    expected_short = [
+        (dt_val, round(old_val + total_needed, ROUND_DIGITS))
+        for dt_val, old_val in baseline_short
+    ]
+
+    actual_hour = await _async_sums(
+        hass, cost_statistic, old_cutoff, future_end, period="hour"
+    )
+    actual_short = await _async_sums(
+        hass, cost_statistic, old_cutoff, future_end, period="5minute"
+    )
+    ref_pairs = expected_hour or expected_short
+    actual_ref_list = actual_hour or actual_short
+    missing_delta = 0.0
+    if ref_pairs and actual_ref_list:
+        actual_map = dict(actual_ref_list)
+        ref_dt, ref_expected = ref_pairs[0]
+        if ref_dt in actual_map:
+            missing_delta = round(ref_expected - actual_map[ref_dt], ROUND_DIGITS)
+
+    if abs(missing_delta) > 1e-6:
+        instance.async_adjust_statistics(
+            cost_statistic, old_cutoff, missing_delta, resolved_unit
+        )
+        await _async_flush_recorder(hass, instance)
+
+    if expected_hour:
+        verified_hour = await _async_sums(
+            hass, cost_statistic, old_cutoff, future_end, period="hour"
+        )
+        _verify_after_rows(expected_hour, verified_hour, cost_statistic, "hour")
+    if expected_short:
+        verified_short = await _async_sums(
+            hass, cost_statistic, old_cutoff, future_end, period="5minute"
+        )
+        _verify_after_rows(expected_short, verified_short, cost_statistic, "5minute")
+
+    await _async_save_recovery(hass, cost_statistic, None)
+
+
 async def async_backfill_base_fee(
     hass: HomeAssistant,
     *,
@@ -395,63 +500,75 @@ async def async_backfill_base_fee(
         unit=resolved_unit,
     )
 
-    # Baseline sum before start_bound (if recalculating an intermediate window)
-    initial_sum = 0.0
-    pre_cost = await _async_sums(hass, cost_statistic, EPOCH, start_bound)
-    if pre_cost:
-        initial_sum = pre_cost[-1][1]
-
-    cumulative = initial_sum
-    new_sums: dict[datetime, float] = {}
-    cursor = start_bound
-    while cursor < cutoff_bound:
-        fee = hourly_fee_for(cursor, periods, tz, booking_mode)
-        if fee is None:
-            result.hours_without_fee += 1
-        else:
-            cumulative += fee
-        result.hours += 1
-        new_sums[cursor] = round(cumulative, ROUND_DIGITS)
-        cursor += timedelta(hours=1)
-
-    result.cost = cumulative - initial_sum
-
-    existing_in_window = await _async_sums(
-        hass, cost_statistic, start_bound, cutoff_bound
-    )
-    result.previous_sum_before_cutoff = (
-        existing_in_window[-1][1] if existing_in_window else initial_sum
-    )
-
-    future_end = dt_util.utcnow() + timedelta(hours=1)
-    after_hour = await _async_sums(
-        hass, cost_statistic, cutoff_bound, future_end, period="hour"
-    )
-    after_short_term = await _async_sums(
-        hass, cost_statistic, cutoff_bound, future_end, period="5minute"
-    )
-    before_short_term = await _async_sums(
-        hass, cost_statistic, EPOCH, cutoff_bound, period="5minute"
-    )
-    result.rows_after_cutoff = bool(after_hour or after_short_term)
-    result.has_short_term_stats = bool(after_short_term or before_short_term)
-    result.adjustment = round(
-        cumulative - result.previous_sum_before_cutoff, ROUND_DIGITS
-    )
-
     lock = _recovery_lock(hass, cost_statistic)
     async with lock:
+        future_end = dt_util.utcnow() + timedelta(hours=1)
         pending_recovery = await _async_load_recovery(hass, cost_statistic)
+        if (
+            not dry_run
+            and pending_recovery is not None
+            and pending_recovery.get("cutoff") != cutoff_bound.isoformat()
+        ):
+            await _async_complete_pending_recovery(
+                hass,
+                get_instance(hass),
+                cost_statistic,
+                resolved_unit,
+                pending_recovery,
+                future_end,
+            )
+            pending_recovery = None
+
+        # Baseline sum before start_bound (if recalculating an intermediate window)
+        initial_sum = 0.0
+        pre_cost = await _async_sums(hass, cost_statistic, EPOCH, start_bound)
+        if pre_cost:
+            initial_sum = pre_cost[-1][1]
+
+        cumulative = initial_sum
+        new_sums: dict[datetime, float] = {}
+        cursor = start_bound
+        while cursor < cutoff_bound:
+            fee = hourly_fee_for(cursor, periods, tz, booking_mode)
+            if fee is None:
+                result.hours_without_fee += 1
+            else:
+                cumulative += fee
+            result.hours += 1
+            new_sums[cursor] = round(cumulative, ROUND_DIGITS)
+            cursor += timedelta(hours=1)
+
+        result.cost = cumulative - initial_sum
+
+        existing_in_window = await _async_sums(
+            hass, cost_statistic, start_bound, cutoff_bound
+        )
+        result.previous_sum_before_cutoff = (
+            existing_in_window[-1][1] if existing_in_window else initial_sum
+        )
+
+        after_hour = await _async_sums(
+            hass, cost_statistic, cutoff_bound, future_end, period="hour"
+        )
+        after_short_term = await _async_sums(
+            hass, cost_statistic, cutoff_bound, future_end, period="5minute"
+        )
+        result.rows_after_cutoff = bool(after_hour or after_short_term)
+        result.prior_short_term_offset = await _async_last_short_term_offset(
+            hass, cost_statistic, cutoff_bound
+        )
+        result.adjustment = round(
+            cumulative - result.previous_sum_before_cutoff, ROUND_DIGITS
+        )
+
         expected_after_hour: list[tuple[datetime, float]] = []
         expected_after_short: list[tuple[datetime, float]] = []
         effective_adjustment = result.adjustment
 
-        if pending_recovery is not None:
-            if pending_recovery.get("cutoff") != cutoff_bound.isoformat():
-                raise BaseFeeError(
-                    f"Pending recovery exists for {cost_statistic} at cutoff "
-                    f"{pending_recovery.get('cutoff')}; finish recovery with that cutoff first."
-                )
+        if (
+            pending_recovery is not None
+            and pending_recovery.get("cutoff") == cutoff_bound.isoformat()
+        ):
             baseline_previous = float(
                 pending_recovery.get(
                     "baseline_previous_sum", result.previous_sum_before_cutoff
