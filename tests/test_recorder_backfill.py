@@ -92,10 +92,20 @@ def test_recorder_first_backfill_and_idempotency(tmp_path: Path) -> None:
             assert result1.cost == pytest.approx(1.00, abs=1e-4)
 
             instance = get_instance(hass)
+            await hass.async_block_till_done()
+            await instance.async_block_till_done()
             meta_map = await instance.async_add_executor_job(
                 partial(get_metadata, hass, statistic_ids={stat_id})
             )
-            assert stat_id in meta_map
+            if stat_id not in meta_map:
+                import sqlite3
+                with sqlite3.connect(tmp_path / "home-assistant_v2.db") as conn:
+                    db_meta = conn.execute("SELECT id, statistic_id, unit_of_measurement FROM statistics_meta").fetchall()
+                    db_cnt = conn.execute("SELECT COUNT(*) FROM statistics").fetchone()
+                pytest.fail(
+                    f"stat_id missing from get_metadata! db_meta={db_meta}, db_cnt={db_cnt}, "
+                    f"recording={instance.recording}, db_connected={instance.db_connected.done()}"
+                )
             meta = meta_map[stat_id][1]
             assert meta["unit_of_measurement"] == "EUR"
             if "unit_class" in meta:
