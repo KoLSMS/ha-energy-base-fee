@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
-from homeassistant import loader
+from homeassistant import config_entries, loader
 from homeassistant.components.recorder import get_instance
 from homeassistant.helpers.recorder import async_initialize_recorder
 from homeassistant.components.recorder.statistics import (
@@ -43,6 +43,7 @@ from custom_components.energy_base_fee.sensor import (
 async def _setup_recorder_hass(tmp_path: Path) -> HomeAssistant:
     """Create a HomeAssistant instance with a real SQLite recorder."""
     hass = HomeAssistant(str(tmp_path))
+    hass.config_entries = config_entries.ConfigEntries(hass, {})
     hass.config.currency = "EUR"
     await hass.config.async_set_time_zone("UTC")
     loader.async_setup(hass)
