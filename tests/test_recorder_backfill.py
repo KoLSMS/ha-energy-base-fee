@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -61,8 +62,11 @@ async def _setup_recorder_hass(tmp_path: Path) -> HomeAssistant:
     return hass
 
 
-def test_recorder_first_backfill_and_idempotency(tmp_path: Path) -> None:
+def test_recorder_first_backfill_and_idempotency(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """First backfill with no prior metadata must succeed (unit_class=None) and be idempotent."""
+    caplog.set_level(logging.DEBUG)
 
     async def run() -> None:
         hass = await _setup_recorder_hass(tmp_path)
