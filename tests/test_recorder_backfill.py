@@ -7,18 +7,22 @@ from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from homeassistant import config_entries, loader
 from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.db_schema import StatisticsShortTerm
 from homeassistant.helpers.recorder import async_initialize_recorder
 from homeassistant.components.recorder.statistics import (
     get_metadata,
     statistics_during_period,
 )
+from homeassistant.components.recorder.util import session_scope
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.energy_base_fee.const import (
@@ -31,7 +35,9 @@ from custom_components.energy_base_fee.const import (
     ENERGY_TYPE_WATER,
 )
 from custom_components.energy_base_fee.fee_calculator import (
+    BaseFeeError,
     FeePeriod,
+    _async_flush_recorder,
     async_backfill_base_fee,
 )
 from custom_components.energy_base_fee.sensor import (
@@ -255,3 +261,212 @@ def test_sensor_definitions_for_all_energy_types(
     assert cost_sensor.native_unit_of_measurement == "EUR"
     assert cost_sensor.state_class == SensorStateClass.TOTAL
     assert cost_sensor.native_value == 0.0
+
+
+def test_recorder_adjusts_short_term_5min_statistics_when_no_hourly_after_cutoff(
+    tmp_path: Path,
+) -> None:
+    """Short-term 5-minute rows after cutoff must be adjusted even without hourly rows."""
+
+    async def run() -> None:
+        hass = await _setup_recorder_hass(tmp_path)
+        try:
+            stat_id = "sensor.test_short_term_base_fee_costs"
+            day_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
+            cutoff = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+
+            # Seed initial 0.0 EUR hourly statistics before cutoff
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day_start,
+                cutoff=cutoff,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=None,
+                        monthly_fee=0.0,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    )
+                ],
+                dry_run=False,
+            )
+
+            instance = get_instance(hass)
+            meta_map = await instance.async_add_executor_job(
+                partial(get_metadata, hass, statistic_ids={stat_id})
+            )
+            meta_id = meta_map[stat_id][0]
+
+            # Insert two 5-minute short-term statistics after cutoff (0.10 and 0.20 EUR)
+            st_rows = [
+                (cutoff, 0.10),
+                (cutoff + timedelta(minutes=5), 0.20),
+            ]
+
+            def _insert_short_term() -> None:
+                with session_scope(hass=hass) as session:
+                    for dt_val, total in st_rows:
+                        session.add(
+                            StatisticsShortTerm(
+                                metadata_id=meta_id,
+                                start_ts=dt_val.timestamp(),
+                                state=total,
+                                sum=total,
+                            )
+                        )
+
+            await instance.async_add_executor_job(_insert_short_term)
+            await _async_flush_recorder(hass, instance)
+
+            # Backfill 1.00 EUR for 2026-12-01; short-term rows must shift to 1.10 and 1.20
+            res = await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day_start,
+                cutoff=cutoff,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=None,
+                        monthly_fee=1.00,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    )
+                ],
+                dry_run=False,
+            )
+            assert res.rows_after_cutoff is True
+            assert res.adjustment == pytest.approx(1.00, abs=1e-4)
+
+            st_after = await instance.async_add_executor_job(
+                statistics_during_period,
+                hass,
+                cutoff,
+                cutoff + timedelta(hours=1),
+                {stat_id},
+                "5minute",
+                None,
+                {"sum"},
+            )
+            rows = sorted(st_after[stat_id], key=lambda r: r["start"])
+            assert len(rows) == 2
+            assert rows[0]["sum"] == pytest.approx(1.10, abs=1e-4)
+            assert rows[1]["sum"] == pytest.approx(1.20, abs=1e-4)
+        finally:
+            await hass.async_stop()
+
+    asyncio.run(run())
+
+
+def test_recorder_partial_failure_does_not_apply_offset(tmp_path: Path) -> None:
+    """If statistics import fails verification, later rows must remain untouched."""
+
+    async def run() -> None:
+        hass = await _setup_recorder_hass(tmp_path)
+        try:
+            stat_id = "sensor.test_partial_fail_base_fee_costs"
+            day1_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
+            day2_start = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+            day2_end = datetime(2026, 12, 3, 0, 0, tzinfo=UTC)
+
+            await async_backfill_base_fee(
+                hass,
+                cost_statistic=stat_id,
+                start=day1_start,
+                cutoff=day2_end,
+                periods=[
+                    FeePeriod(
+                        start=date(2026, 12, 1),
+                        end=None,
+                        monthly_fee=1.00,
+                        billing_cycle=BILLING_CYCLE_DAILY,
+                    )
+                ],
+                dry_run=False,
+            )
+
+            instance = get_instance(hass)
+            with (
+                patch(
+                    "custom_components.energy_base_fee.fee_calculator.async_import_statistics",
+                    return_value=None,
+                ),
+                pytest.raises(BaseFeeError, match="verification failed"),
+            ):
+                await async_backfill_base_fee(
+                    hass,
+                    cost_statistic=stat_id,
+                    start=day1_start,
+                    cutoff=day2_start,
+                    periods=[
+                        FeePeriod(
+                            start=date(2026, 12, 1),
+                            end=None,
+                            monthly_fee=2.00,
+                            billing_cycle=BILLING_CYCLE_DAILY,
+                        )
+                    ],
+                    dry_run=False,
+                )
+
+            stats_after = await instance.async_add_executor_job(
+                statistics_during_period,
+                hass,
+                day2_start,
+                day2_end + timedelta(hours=1),
+                {stat_id},
+                "hour",
+                None,
+                {"sum"},
+            )
+            rows = sorted(stats_after[stat_id], key=lambda r: r["start"])
+            assert rows[-1]["sum"] == pytest.approx(2.00, abs=1e-4)
+        finally:
+            await hass.async_stop()
+
+    asyncio.run(run())
+
+
+def test_live_sensor_backfill_sync_and_subsequent_hourly_tick() -> None:
+    """Live cost sensor must sync with backfill and advance cleanly on next hourly tick."""
+    fixed_now = datetime(2026, 12, 2, 0, 0, 5, tzinfo=UTC)
+    periods = [
+        FeePeriod(
+            start=date(2026, 12, 1),
+            end=None,
+            monthly_fee=2.40,
+            billing_cycle=BILLING_CYCLE_DAILY,
+        )
+    ]
+    entry = SimpleNamespace(
+        entry_id="entry_live",
+        title="Live Test",
+        data={CONF_ENERGY_TYPE: ENERGY_TYPE_ELECTRICITY},
+        options={},
+        runtime_data=SimpleNamespace(
+            energy_type=ENERGY_TYPE_ELECTRICITY,
+            periods=periods,
+            booking_mode=BOOKING_MODE_PRO_RATA,
+        ),
+    )
+    hass = SimpleNamespace(config=SimpleNamespace(currency="EUR"))
+    cost_sensor = BaseFeeCostSensor(hass, entry)
+    cost_sensor.async_write_ha_state = lambda: None
+
+    with patch.object(dt_util, "utcnow", return_value=fixed_now):
+        # Simulate backfill up to 2026-12-02 00:00 (2.40 EUR) with no rows after cutoff
+        backfill_res = SimpleNamespace(
+            rows_after_cutoff=False,
+            previous_sum_before_cutoff=0.0,
+            adjustment=2.40,
+            cutoff=datetime(2026, 12, 2, 0, 0, tzinfo=UTC),
+        )
+        cost_sensor._handle_backfill_written(backfill_res)
+        # Should include 2.40 backfill + 0.10 for 2026-12-02 00:00 hour
+        assert cost_sensor.native_value == pytest.approx(2.50, abs=1e-4)
+
+    with patch.object(
+        dt_util, "utcnow", return_value=fixed_now + timedelta(hours=1)
+    ):
+        cost_sensor._async_hourly_tick(fixed_now + timedelta(hours=1))
+        assert cost_sensor.native_value == pytest.approx(2.60, abs=1e-4)

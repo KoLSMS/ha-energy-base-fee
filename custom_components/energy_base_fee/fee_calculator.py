@@ -235,8 +235,9 @@ async def _async_sums(
     statistic_id: str,
     start: datetime,
     end: datetime,
+    period: str = "hour",
 ) -> list[tuple[datetime, float]]:
-    """Return sorted ``(hour_start_utc, sum)`` tuples from recorder statistics."""
+    """Return sorted ``(period_start_utc, sum)`` tuples from recorder statistics."""
     instance = get_instance(hass)
     stats = await instance.async_add_executor_job(
         statistics_during_period,
@@ -244,7 +245,7 @@ async def _async_sums(
         start,
         end,
         {statistic_id},
-        "hour",
+        period,
         None,
         {"sum"},
     )
@@ -261,6 +262,22 @@ async def _async_sums(
             result.append((row_dt, float(value)))
     result.sort(key=lambda item: item[0])
     return result
+
+
+async def _async_flush_recorder(hass: HomeAssistant, instance: Any) -> None:
+    """Commit pending recorder writes and wait until the queue is drained."""
+    try:
+        from homeassistant.components.recorder.tasks import CommitTask
+
+        if hasattr(instance, "queue_task"):
+            instance.queue_task(CommitTask())
+    except ImportError:
+        pass
+
+    if hasattr(instance, "async_block_till_done"):
+        await instance.async_block_till_done()
+    else:  # pragma: no cover
+        await hass.async_add_executor_job(instance.block_till_done)
 
 
 async def async_backfill_base_fee(
@@ -323,10 +340,18 @@ async def async_backfill_base_fee(
         existing_in_window[-1][1] if existing_in_window else initial_sum
     )
 
-    after = await _async_sums(
-        hass, cost_statistic, cutoff_bound, dt_util.utcnow() + timedelta(hours=1)
+    future_end = dt_util.utcnow() + timedelta(hours=1)
+    after_hour = await _async_sums(
+        hass, cost_statistic, cutoff_bound, future_end, period="hour"
     )
-    result.rows_after_cutoff = bool(after)
+    after_short_term: list[tuple[datetime, float]] = []
+    if not after_hour:
+        after_short_term = await _async_sums(
+            hass, cost_statistic, cutoff_bound, future_end, period="5minute"
+        )
+    after_reference = after_hour or after_short_term
+    after_period = "hour" if after_hour else "5minute"
+    result.rows_after_cutoff = bool(after_reference)
     result.adjustment = round(
         cumulative - result.previous_sum_before_cutoff, ROUND_DIGITS
     )
@@ -342,29 +367,50 @@ async def async_backfill_base_fee(
 
     instance = get_instance(hass)
 
-    if result.rows_after_cutoff and result.adjustment != 0:
-        instance.async_adjust_statistics(
-            cost_statistic, cutoff_bound, result.adjustment, resolved_unit
-        )
-
     statistics: list[StatisticData] = [
         {"start": row_start, "sum": value, "state": value}
         for row_start, value in sorted(new_sums.items())
     ]
     async_import_statistics(hass, cost_meta, statistics)
+    await _async_flush_recorder(hass, instance)
 
-    try:
-        from homeassistant.components.recorder.tasks import CommitTask
+    expected_end_sum = round(cumulative, ROUND_DIGITS)
+    verified_in_window = await _async_sums(
+        hass, cost_statistic, start_bound, cutoff_bound
+    )
+    if (
+        not verified_in_window
+        or abs(verified_in_window[-1][1] - expected_end_sum) > 1e-3
+    ):
+        actual_end = verified_in_window[-1][1] if verified_in_window else None
+        raise BaseFeeError(
+            f"Recorder import verification failed for {cost_statistic}: "
+            f"expected {expected_end_sum:.6f}, got {actual_end}."
+        )
 
-        if hasattr(instance, "queue_task"):
-            instance.queue_task(CommitTask())
-    except ImportError:
-        pass
+    if result.rows_after_cutoff and result.adjustment != 0:
+        instance.async_adjust_statistics(
+            cost_statistic, cutoff_bound, result.adjustment, resolved_unit
+        )
+        await _async_flush_recorder(hass, instance)
 
-    if hasattr(instance, "async_block_till_done"):
-        await instance.async_block_till_done()
-    else:  # pragma: no cover
-        await hass.async_add_executor_job(instance.block_till_done)
+        ref_dt, ref_old_sum = after_reference[0]
+        expected_ref_sum = round(ref_old_sum + result.adjustment, ROUND_DIGITS)
+        verified_after = await _async_sums(
+            hass,
+            cost_statistic,
+            ref_dt,
+            ref_dt + timedelta(hours=1),
+            period=after_period,
+        )
+        actual_ref = next(
+            (val for dt_val, val in verified_after if dt_val == ref_dt), None
+        )
+        if actual_ref is None or abs(actual_ref - expected_ref_sum) > 1e-3:
+            raise BaseFeeError(
+                f"Recorder offset verification failed for {cost_statistic} at "
+                f"{ref_dt.isoformat()}: expected {expected_ref_sum:.6f}, got {actual_ref}."
+            )
 
     _LOGGER.info(
         "Backfilled %s hours (%.2f %s) into %s, adjusted later rows by %.2f",
