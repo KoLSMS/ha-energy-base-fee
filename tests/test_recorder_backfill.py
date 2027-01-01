@@ -50,7 +50,11 @@ async def _setup_recorder_hass(tmp_path: Path) -> HomeAssistant:
     async_initialize_recorder(hass)
 
     db_url = f"sqlite:///{tmp_path / 'home-assistant_v2.db'}"
-    ok = await async_setup_component(hass, "recorder", {"recorder": {"db_url": db_url}})
+    ok = await async_setup_component(
+        hass,
+        "recorder",
+        {"recorder": {"db_url": db_url, "commit_interval": 0}},
+    )
     assert ok is True
     await hass.async_start()
     await get_instance(hass).async_block_till_done()
