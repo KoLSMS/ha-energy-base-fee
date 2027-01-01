@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
+from homeassistant import loader
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import (
     get_metadata,
@@ -43,6 +44,7 @@ async def _setup_recorder_hass(tmp_path: Path) -> HomeAssistant:
     hass = HomeAssistant(str(tmp_path))
     hass.config.currency = "EUR"
     await hass.config.async_set_time_zone("UTC")
+    loader.async_setup(hass)
 
     db_url = f"sqlite:///{tmp_path / 'home-assistant_v2.db'}"
     ok = await async_setup_component(hass, "recorder", {"recorder": {"db_url": db_url}})
@@ -231,13 +233,11 @@ def test_sensor_definitions_for_all_energy_types(
         title=f"Test {energy_type}",
         data={CONF_ENERGY_TYPE: energy_type},
         options={},
+        runtime_data=SimpleNamespace(energy_type=energy_type),
     )
-    coordinator = SimpleNamespace(
-        data=SimpleNamespace(total_cost=12.34, current_fee=5.0),
-        last_update_success=True,
-    )
+    hass = SimpleNamespace(config=SimpleNamespace(currency="EUR"))
     energy_sensor = BaseFeeEnergySensor(entry)
-    cost_sensor = BaseFeeCostSensor(coordinator, entry, "EUR")
+    cost_sensor = BaseFeeCostSensor(hass, entry)
 
     assert energy_sensor.device_class == expected_device_class
     assert energy_sensor.native_unit_of_measurement == expected_unit
@@ -247,4 +247,4 @@ def test_sensor_definitions_for_all_energy_types(
     assert cost_sensor.device_class == SensorDeviceClass.MONETARY
     assert cost_sensor.native_unit_of_measurement == "EUR"
     assert cost_sensor.state_class == SensorStateClass.TOTAL
-    assert cost_sensor.native_value == 12.34
+    assert cost_sensor.native_value == 0.0
