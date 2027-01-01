@@ -104,7 +104,7 @@ def test_recorder_first_backfill_and_idempotency(tmp_path: Path) -> None:
                     db_cnt = conn.execute("SELECT COUNT(*) FROM statistics").fetchone()
                 pytest.fail(
                     f"stat_id missing from get_metadata! db_meta={db_meta}, db_cnt={db_cnt}, "
-                    f"recording={instance.recording}, db_connected={instance.db_connected.done()}"
+                    f"recording={instance.recording}, ready={instance.async_recorder_ready.done()}"
                 )
             meta = meta_map[stat_id][1]
             assert meta["unit_of_measurement"] == "EUR"
