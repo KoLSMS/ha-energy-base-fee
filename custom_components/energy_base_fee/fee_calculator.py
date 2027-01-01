@@ -353,6 +353,14 @@ async def async_backfill_base_fee(
     ]
     async_import_statistics(hass, cost_meta, statistics)
 
+    try:
+        from homeassistant.components.recorder.tasks import CommitTask
+
+        if hasattr(instance, "queue_task"):
+            instance.queue_task(CommitTask())
+    except ImportError:
+        pass
+
     if hasattr(instance, "async_block_till_done"):
         await instance.async_block_till_done()
     else:  # pragma: no cover
