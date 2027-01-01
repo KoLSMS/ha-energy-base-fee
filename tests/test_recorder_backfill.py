@@ -604,8 +604,13 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
         try:
             assert await async_setup_component(hass, "sensor", {}) is True
             stat_id = "sensor.test_live_compile_base_fee_costs"
-            day1_start = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
-            cutoff = datetime(2026, 12, 2, 0, 0, tzinfo=UTC)
+            now = dt_util.utcnow()
+            slot_start = now.replace(
+                minute=(now.minute // 5) * 5, second=0, microsecond=0
+            )
+            hour_now = now.replace(minute=0, second=0, microsecond=0)
+            cutoff = hour_now if slot_start > hour_now else hour_now - timedelta(hours=1)
+            day1_start = cutoff - timedelta(days=1)
 
             await async_backfill_base_fee(
                 hass,
@@ -614,7 +619,7 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
                 cutoff=cutoff,
                 periods=[
                     FeePeriod(
-                        start=date(2026, 12, 1),
+                        start=day1_start.date(),
                         end=None,
                         monthly_fee=0.0,
                         billing_cycle=BILLING_CYCLE_DAILY,
@@ -629,7 +634,7 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
             )
             meta_id = meta_map[stat_id][0]
 
-            # Existing short-term statistic at 00:00 with state=0.20, sum=0.20
+            # Existing short-term statistic at cutoff with state=0.20, sum=0.20
             def _insert_st() -> None:
                 with session_scope(hass=hass) as session:
                     session.add(
@@ -646,7 +651,7 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
 
             periods = [
                 FeePeriod(
-                    start=date(2026, 12, 1),
+                    start=day1_start.date(),
                     end=None,
                     monthly_fee=1.00,
                     billing_cycle=BILLING_CYCLE_DAILY,
@@ -665,7 +670,7 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
             )
             cost_sensor = BaseFeeCostSensor(hass, entry)
             cost_sensor._attr_native_value = 0.20
-            cost_sensor._last_booked_hour = cutoff
+            cost_sensor._last_booked_hour = hour_now
             cost_sensor.async_write_ha_state = lambda: hass.states.async_set(
                 stat_id,
                 str(cost_sensor.native_value),
@@ -687,18 +692,16 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
             assert res.rows_after_cutoff is True
             assert res.adjustment == pytest.approx(1.00, abs=1e-4)
 
-            with patch.object(
-                dt_util, "utcnow", return_value=cutoff + timedelta(minutes=2)
-            ):
-                cost_sensor._handle_backfill_written(res)
+            cost_sensor._handle_backfill_written(res)
 
             # State remains 0.20 so delta against recorded state=0.20 is 0.00
             assert cost_sensor.native_value == pytest.approx(0.20, abs=1e-4)
 
-            # Trigger real Home Assistant 5-minute statistics compilation at cutoff + 10min
+            # Trigger real Home Assistant 5-minute statistics compilation for current slot
             await _async_flush_recorder(hass, instance)
+            instance.queue_task(StatisticsTask(slot_start, False))
             instance.queue_task(
-                StatisticsTask(cutoff + timedelta(minutes=10), False)
+                StatisticsTask(slot_start + timedelta(minutes=5), False)
             )
             await _async_flush_recorder(hass, instance)
 
@@ -706,7 +709,7 @@ def test_recorder_live_sensor_next_5min_compilation_no_double_count(
                 statistics_during_period,
                 hass,
                 cutoff,
-                cutoff + timedelta(minutes=15),
+                slot_start + timedelta(minutes=10),
                 {stat_id},
                 "5minute",
                 None,
