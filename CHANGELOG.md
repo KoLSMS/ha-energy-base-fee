@@ -2,6 +2,16 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.0b6] - 2027-01-01
+
+### Fixed
+- **Recorder `unit_class` & immediate commit:** Set `unit_class: None` in `_build_cost_metadata` so creating new currency statistics works on Home Assistant 2026.12+ and 2027.1+, and queue `CommitTask` before `async_block_till_done` so back-to-back reads/runs see committed rows immediately.
+- **Short-term (`5minute`) statistics & rollover continuity:** Adjust `5minute` short-term rows after cutoff even when no hourly rows exist yet, preserve `prior_short_term_offset` across hour rollovers, and prevent `SensorStateClass.TOTAL` double-counting on subsequent 5-minute compilations.
+- **Crash-safe, idempotent recovery & full verification:** Persist per-statistic baseline recovery state in `Store` under a per-statistic `asyncio.Lock` (surviving restarts, tariff changes, and cutoff rollovers), verify every imported and adjusted row, and abort cleanly before touching the database if referenced short-term rows were purged.
+
+### Added
+- **Real SQLite Recorder regression tests:** Added comprehensive tests in `tests/test_recorder_backfill.py` running against an isolated SQLite Home Assistant Recorder (covering `unit_class`, idempotency, 5-minute adjustments, real `StatisticsTask` compilations, partial-failure recovery across restarts/tariff/cutoff changes, purged short-term abort, and concurrency).
+
 ## [1.2.0b5] - 2026-12-31
 
 ### Improved
