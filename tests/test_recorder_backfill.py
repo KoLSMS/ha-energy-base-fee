@@ -268,16 +268,16 @@ def test_sensor_definitions_for_all_energy_types(
 
 
 @pytest.mark.parametrize(
-    ("gas_unit", "expected_unit"),
+    ("gas_unit", "expected_device_class", "expected_unit"),
     [
-        (GAS_UNIT_M3, UnitOfVolume.CUBIC_METERS),
-        (GAS_UNIT_KWH, UnitOfEnergy.KILO_WATT_HOUR),
+        (GAS_UNIT_M3, SensorDeviceClass.GAS, UnitOfVolume.CUBIC_METERS),
+        (GAS_UNIT_KWH, SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR),
     ],
 )
 def test_gas_sensor_supports_kwh_and_m3_units(
-    gas_unit: str, expected_unit: str
+    gas_unit: str, expected_device_class: SensorDeviceClass, expected_unit: str
 ) -> None:
-    """Verify gas zero-consumption sensor supports both m3 and kWh with device_class=gas."""
+    """Verify gas zero-consumption sensor uses device_class=gas for m3 and energy for kWh."""
     entry = SimpleNamespace(
         entry_id=f"entry_gas_{gas_unit}",
         title=f"Gas {gas_unit}",
@@ -289,7 +289,7 @@ def test_gas_sensor_supports_kwh_and_m3_units(
         ),
     )
     sensor = BaseFeeEnergySensor(entry)
-    assert sensor.device_class == SensorDeviceClass.GAS
+    assert sensor.device_class == expected_device_class
     assert sensor.native_unit_of_measurement == expected_unit
     assert sensor.native_value == 0.0
 

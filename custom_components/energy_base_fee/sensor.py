@@ -90,12 +90,12 @@ class BaseFeeEnergySensor(SensorEntity):
 
         energy_type = self._manager.energy_type
         if energy_type == ENERGY_TYPE_GAS:
-            self._attr_device_class = SensorDeviceClass.GAS
-            self._attr_native_unit_of_measurement = (
-                UnitOfEnergy.KILO_WATT_HOUR
-                if getattr(self._manager, "gas_unit", None) == GAS_UNIT_KWH
-                else UnitOfVolume.CUBIC_METERS
-            )
+            if getattr(self._manager, "gas_unit", None) == GAS_UNIT_KWH:
+                self._attr_device_class = SensorDeviceClass.ENERGY
+                self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            else:
+                self._attr_device_class = SensorDeviceClass.GAS
+                self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
             self._attr_icon = "mdi:fire"
         elif energy_type == ENERGY_TYPE_WATER:
             self._attr_device_class = SensorDeviceClass.WATER
