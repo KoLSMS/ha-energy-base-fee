@@ -98,7 +98,7 @@ Copy `custom_components/energy_base_fee` to `/config/custom_components/` and res
 *Settings → Devices & services → Add integration → Energy Base Fee*
 
 1. **Energy type:** Choose `Electricity (kWh)`, `Gas (m³ / kWh)`, `Water (m³)`, or `Heat / District heating (kWh)`.
-2. **Name, gas unit & booking mode:** Adjust the pre-filled name if needed, choose `m³` or `kWh` (for gas), and choose between **Pro-rata hourly** and **Lump sum** (can also be changed later via **Configure** or **Reconfigure**).
+2. **Name, gas unit & booking mode:** Adjust the pre-filled name if needed, choose `m³` or `kWh` (for gas — tip: match your existing gas meter's unit in the Energy Dashboard), and choose between **Pro-rata hourly** and **Lump sum** (can also be changed later via **Configure** or **Reconfigure**).
 3. **Fee periods:** Choose the **Billing cycle** (`Daily`, `Monthly`, or `Yearly`), enter the base fee with "valid from" and an optional "valid until" (leave empty for an ongoing tariff). You can add, edit, or remove periods anytime via **Configure**.
 4. **Add to Energy Dashboard:**
    - Go to *Settings → Dashboards → Energy*.
