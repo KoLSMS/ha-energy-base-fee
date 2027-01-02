@@ -13,6 +13,7 @@
         "description": "Adjust the pre-filled name if needed and choose how fixed fees should be booked.",
         "data": {
           "name": "Name",
+          "gas_unit": "Gas unit",
           "booking_mode": "Booking mode",
           "back": "Back to previous step"
         }
@@ -38,6 +39,7 @@
         "data": {
           "name": "Name",
           "energy_type": "Energy type",
+          "gas_unit": "Gas unit",
           "booking_mode": "Booking mode"
         }
       }
@@ -119,9 +121,15 @@
     "energy_type": {
       "options": {
         "electricity": "Electricity (kWh)",
-        "gas": "Gas (m³)",
+        "gas": "Gas (m³ / kWh)",
         "water": "Water (m³)",
         "heat": "Heat / District heating (kWh)"
+      }
+    },
+    "gas_unit": {
+      "options": {
+        "m3": "m³ (Volume)",
+        "kwh": "kWh (Energy)"
       }
     },
     "booking_mode": {

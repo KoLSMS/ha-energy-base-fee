@@ -34,6 +34,8 @@ from custom_components.energy_base_fee.const import (
     ENERGY_TYPE_GAS,
     ENERGY_TYPE_HEAT,
     ENERGY_TYPE_WATER,
+    GAS_UNIT_KWH,
+    GAS_UNIT_M3,
 )
 from custom_components.energy_base_fee.fee_calculator import (
     BaseFeeError,
@@ -263,6 +265,33 @@ def test_sensor_definitions_for_all_energy_types(
     assert cost_sensor.native_unit_of_measurement == "EUR"
     assert cost_sensor.state_class == SensorStateClass.TOTAL
     assert cost_sensor.native_value == 0.0
+
+
+@pytest.mark.parametrize(
+    ("gas_unit", "expected_unit"),
+    [
+        (GAS_UNIT_M3, UnitOfVolume.CUBIC_METERS),
+        (GAS_UNIT_KWH, UnitOfEnergy.KILO_WATT_HOUR),
+    ],
+)
+def test_gas_sensor_supports_kwh_and_m3_units(
+    gas_unit: str, expected_unit: str
+) -> None:
+    """Verify gas zero-consumption sensor supports both m3 and kWh with device_class=gas."""
+    entry = SimpleNamespace(
+        entry_id=f"entry_gas_{gas_unit}",
+        title=f"Gas {gas_unit}",
+        data={CONF_ENERGY_TYPE: ENERGY_TYPE_GAS},
+        options={},
+        runtime_data=SimpleNamespace(
+            energy_type=ENERGY_TYPE_GAS,
+            gas_unit=gas_unit,
+        ),
+    )
+    sensor = BaseFeeEnergySensor(entry)
+    assert sensor.device_class == SensorDeviceClass.GAS
+    assert sensor.native_unit_of_measurement == expected_unit
+    assert sensor.native_value == 0.0
 
 
 def test_recorder_adjusts_short_term_5min_statistics_when_no_hourly_after_cutoff(

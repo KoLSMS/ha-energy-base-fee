@@ -6,6 +6,7 @@ DOMAIN = "energy_base_fee"
 
 CONF_NAME = "name"
 CONF_ENERGY_TYPE = "energy_type"
+CONF_GAS_UNIT = "gas_unit"
 CONF_BOOKING_MODE = "booking_mode"
 CONF_PERIODS = "periods"
 
@@ -44,6 +45,14 @@ ENERGY_TYPES = [
     ENERGY_TYPE_GAS,
     ENERGY_TYPE_WATER,
     ENERGY_TYPE_HEAT,
+]
+
+GAS_UNIT_M3 = "m3"
+GAS_UNIT_KWH = "kwh"
+DEFAULT_GAS_UNIT = GAS_UNIT_M3
+GAS_UNITS = [
+    GAS_UNIT_M3,
+    GAS_UNIT_KWH,
 ]
 
 SERVICE_RUN = "run"

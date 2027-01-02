@@ -13,6 +13,7 @@
         "description": "Passe den vorausgefüllten Namen bei Bedarf an und wähle, wie die Gebühr verbucht werden soll.",
         "data": {
           "name": "Name",
+          "gas_unit": "Gas-Einheit",
           "booking_mode": "Buchungsart",
           "back": "Zurück zum vorherigen Schritt"
         }
@@ -38,6 +39,7 @@
         "data": {
           "name": "Name",
           "energy_type": "Energieart",
+          "gas_unit": "Gas-Einheit",
           "booking_mode": "Buchungsart"
         }
       }
@@ -119,9 +121,15 @@
     "energy_type": {
       "options": {
         "electricity": "Strom (kWh)",
-        "gas": "Gas (m³)",
+        "gas": "Gas (m³ / kWh)",
         "water": "Wasser (m³)",
         "heat": "Fernwärme / Wärme (kWh)"
+      }
+    },
+    "gas_unit": {
+      "options": {
+        "m3": "m³ (Volumen)",
+        "kwh": "kWh (Energie)"
       }
     },
     "booking_mode": {

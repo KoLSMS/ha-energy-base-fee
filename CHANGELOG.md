@@ -2,6 +2,11 @@
 
 All notable changes to **Energy Base Fee** are documented in this file.
 
+## [1.2.1b0] - 2027-01-02
+
+### Added
+- **Configurable gas unit (`m³` or `kWh`):** Added a `Gas unit` selector (`m³ (Volume)` default or `kWh (Energy)`) during setup and under **Reconfigure** for gas base fees (addresses [#2](https://github.com/KoLSMS/ha-energy-base-fee/issues/2)). When `kWh` is selected, the virtual zero-consumption sensor keeps `device_class: gas` and uses `kWh` so it can be paired alongside existing `kWh` gas meters in the Home Assistant Energy Dashboard.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added

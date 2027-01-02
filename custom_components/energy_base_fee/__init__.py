@@ -32,6 +32,7 @@ from .const import (
     BOOKING_MODE_PRO_RATA,
     CONF_BOOKING_MODE,
     CONF_ENERGY_TYPE,
+    CONF_GAS_UNIT,
     CONF_NAME,
     CONF_PERIODS,
     DOMAIN,
@@ -79,6 +80,10 @@ class BaseFeeManager:
     @property
     def energy_type(self) -> str:
         return self.entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+
+    @property
+    def gas_unit(self) -> str:
+        return str(self.entry.data.get(CONF_GAS_UNIT, "m3"))
 
     @property
     def booking_mode(self) -> str:

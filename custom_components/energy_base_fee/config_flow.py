@@ -29,6 +29,7 @@ from .const import (
     CONF_BOOKING_MODE,
     CONF_EDIT,
     CONF_ENERGY_TYPE,
+    CONF_GAS_UNIT,
     CONF_NAME,
     CONF_PERIOD_CYCLE,
     CONF_PERIOD_END,
@@ -36,9 +37,12 @@ from .const import (
     CONF_PERIOD_START,
     CONF_PERIODS,
     CONF_REMOVE,
+    DEFAULT_GAS_UNIT,
     DOMAIN,
     ENERGY_TYPE_ELECTRICITY,
+    ENERGY_TYPE_GAS,
     ENERGY_TYPES,
+    GAS_UNITS,
 )
 from .fee_calculator import FeePeriod
 
@@ -145,6 +149,7 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._name: str = ""
         self._energy_type: str = ENERGY_TYPE_ELECTRICITY
+        self._gas_unit: str = DEFAULT_GAS_UNIT
         self._booking_mode: str = BOOKING_MODE_PRO_RATA
         self._periods: list[dict[str, Any]] = []
 
@@ -177,26 +182,36 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_user()
             raw_name = (user_input.get(CONF_NAME) or "").strip()
             self._name = raw_name or default_name
+            self._gas_unit = str(user_input.get(CONF_GAS_UNIT, DEFAULT_GAS_UNIT))
             self._booking_mode = str(
                 user_input.get(CONF_BOOKING_MODE, BOOKING_MODE_PRO_RATA)
             )
             return await self.async_step_period()
 
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
-                vol.Required(
-                    CONF_BOOKING_MODE, default=BOOKING_MODE_PRO_RATA
-                ): selector.SelectSelector(
+        fields: dict[Any, Any] = {
+            vol.Required(CONF_NAME, default=default_name): selector.TextSelector(),
+        }
+        if self._energy_type == ENERGY_TYPE_GAS:
+            fields[vol.Required(CONF_GAS_UNIT, default=self._gas_unit)] = (
+                selector.SelectSelector(
                     selector.SelectSelectorConfig(
-                        options=BOOKING_MODES,
-                        translation_key="booking_mode",
+                        options=GAS_UNITS,
+                        translation_key="gas_unit",
                         mode=selector.SelectSelectorMode.DROPDOWN,
                     )
-                ),
-                vol.Optional(CONF_BACK, default=False): selector.BooleanSelector(),
-            }
+                )
+            )
+        fields[vol.Required(CONF_BOOKING_MODE, default=BOOKING_MODE_PRO_RATA)] = (
+            selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=BOOKING_MODES,
+                    translation_key="booking_mode",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            )
         )
+        fields[vol.Optional(CONF_BACK, default=False)] = selector.BooleanSelector()
+        schema = vol.Schema(fields)
         return self.async_show_form(step_id="details", data_schema=schema)
 
     async def async_step_period(
@@ -211,13 +226,16 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._periods.append(period_dict)
                 if user_input.get(CONF_ADD_ANOTHER):
                     return await self.async_step_period()
+                data_dict: dict[str, Any] = {
+                    CONF_NAME: self._name,
+                    CONF_ENERGY_TYPE: self._energy_type,
+                    CONF_BOOKING_MODE: self._booking_mode,
+                }
+                if self._energy_type == ENERGY_TYPE_GAS:
+                    data_dict[CONF_GAS_UNIT] = self._gas_unit
                 return self.async_create_entry(
                     title=self._name,
-                    data={
-                        CONF_NAME: self._name,
-                        CONF_ENERGY_TYPE: self._energy_type,
-                        CONF_BOOKING_MODE: self._booking_mode,
-                    },
+                    data=data_dict,
                     options={
                         CONF_BOOKING_MODE: self._booking_mode,
                         CONF_PERIODS: sorted(
@@ -274,22 +292,27 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             new_name = (user_input.get(CONF_NAME) or "").strip() or entry.title
             new_type = user_input[CONF_ENERGY_TYPE]
+            new_gas_unit = str(user_input.get(CONF_GAS_UNIT, DEFAULT_GAS_UNIT))
             new_mode = user_input[CONF_BOOKING_MODE]
             new_options = dict(entry.options)
             new_options[CONF_BOOKING_MODE] = new_mode
+            data_updates: dict[str, Any] = {
+                CONF_NAME: new_name,
+                CONF_ENERGY_TYPE: new_type,
+                CONF_BOOKING_MODE: new_mode,
+            }
+            if new_type == ENERGY_TYPE_GAS:
+                data_updates[CONF_GAS_UNIT] = new_gas_unit
             return self.async_update_reload_and_abort(
                 entry,
                 title=new_name,
-                data_updates={
-                    CONF_NAME: new_name,
-                    CONF_ENERGY_TYPE: new_type,
-                    CONF_BOOKING_MODE: new_mode,
-                },
+                data_updates=data_updates,
                 options=new_options,
             )
 
         current_name = entry.data.get(CONF_NAME, entry.title)
         current_type = entry.data.get(CONF_ENERGY_TYPE, ENERGY_TYPE_ELECTRICITY)
+        current_gas_unit = entry.data.get(CONF_GAS_UNIT, DEFAULT_GAS_UNIT)
         current_mode = entry.options.get(
             CONF_BOOKING_MODE,
             entry.data.get(CONF_BOOKING_MODE, BOOKING_MODE_PRO_RATA),
@@ -303,6 +326,15 @@ class EnergyBaseFeeConfigFlow(ConfigFlow, domain=DOMAIN):
                     selector.SelectSelectorConfig(
                         options=ENERGY_TYPES,
                         translation_key="energy_type",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(
+                    CONF_GAS_UNIT, default=current_gas_unit
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=GAS_UNITS,
+                        translation_key="gas_unit",
                         mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 ),
